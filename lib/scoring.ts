@@ -39,23 +39,23 @@ export function scoreListing(l: Listing, p: Preferences, pool: Listing[], now = 
   let match = 70;
 
   const diff = market.estimate - l.price;
-  if (rating === "great" || rating === "good") reasons.push(`${fmt(Math.abs(diff))} below estimated market (${fmt(market.estimate)})`);
-  if (rating === "high") warnings.push(`${fmt(Math.abs(diff))} above estimated market (${fmt(market.estimate)}) - room to negotiate`);
+  if (rating === "great" || rating === "good") reasons.push(`${fmt(Math.abs(diff))} מתחת למחיר השוק המוערך (${fmt(market.estimate)})`);
+  if (rating === "high") warnings.push(`${fmt(Math.abs(diff))} מעל מחיר השוק (${fmt(market.estimate)}) — יש מקום למשא ומתן`);
 
   if (p.maxPrice) {
     if (l.price <= p.maxPrice) {
       match += 5;
-      if (l.price <= p.maxPrice * 0.85) reasons.push(`Leaves ${fmt(p.maxPrice - l.price)} of your budget`);
-    } else warnings.push(`Slightly over budget by ${fmt(l.price - p.maxPrice)}`);
+      if (l.price <= p.maxPrice * 0.85) reasons.push(`נשארים לך ${fmt(p.maxPrice - l.price)} מהתקציב`);
+    } else warnings.push(`מעט מעל התקציב (${fmt(l.price - p.maxPrice)})`);
   }
   const age = now.getFullYear() - l.year;
   const kmPerYear = l.km / Math.max(1, age);
-  if (kmPerYear < 12000) { match += 6; reasons.push(`Low mileage (${Math.round(kmPerYear / 1000)}k km/year)`); }
-  else if (kmPerYear > 22000) { match -= 8; warnings.push(`High mileage (${Math.round(kmPerYear / 1000)}k km/year)`); }
+  if (kmPerYear < 12000) { match += 6; reasons.push(`קילומטראז' נמוך (${Math.round(kmPerYear / 1000)} אלף ק"מ בשנה)`); }
+  else if (kmPerYear > 22000) { match -= 8; warnings.push(`קילומטראז' גבוה (${Math.round(kmPerYear / 1000)} אלף ק"מ בשנה)`); }
 
   const hand = l.hand ?? 1;
-  if (hand === 1) { match += 5; reasons.push("First owner (yad 1)"); }
-  else if (hand >= 3) { match -= 6; warnings.push(`Hand ${hand} - ask for full service history`); }
+  if (hand === 1) { match += 5; reasons.push("יד ראשונה"); }
+  else if (hand >= 3) { match -= 6; warnings.push(`יד ${hand} — בקשו היסטוריית טיפולים מלאה`); }
 
   if (p.minYear && l.year >= p.minYear + 2) match += 4;
   if (p.maxKm && l.km <= p.maxKm * 0.7) match += 4;
@@ -65,22 +65,22 @@ export function scoreListing(l: Listing, p: Preferences, pool: Listing[], now = 
   const wants = (...keys: string[]) => pri.some((x) => keys.some((k) => x.includes(k)));
   if (wants("reliab", "אמינ") && cat) {
     match += Math.round((cat.reliability - 0.8) * 60);
-    if (cat.reliability >= 0.9) reasons.push(`${l.make} ${l.model} has a strong reliability record`);
+    if (cat.reliability >= 0.9) reasons.push(`${l.make} ${l.model} — דגם עם רקורד אמינות גבוה`);
   }
   if (wants("family", "space", "kids", "משפח")) {
-    if (["suv", "minivan", "wagon", "crossover"].includes(l.bodyType ?? "")) { match += 8; reasons.push("Family-friendly body type"); }
+    if (["suv", "minivan", "wagon", "crossover"].includes(l.bodyType ?? "")) { match += 8; reasons.push("מרווח ומתאים למשפחה"); }
     else if (l.bodyType === "hatchback") match -= 6;
   }
   if (wants("cheap to run", "economy", "fuel", "חסכונ", "running cost")) {
-    if (l.fuel === "hybrid" || l.fuel === "electric" || l.fuel === "plugin_hybrid") { match += 8; reasons.push(`Low running costs (${l.fuel?.replace("_", " ")})`); }
+    if (l.fuel === "hybrid" || l.fuel === "electric" || l.fuel === "plugin_hybrid") { match += 8; reasons.push("עלויות אחזקה נמוכות"); }
   }
   if (wants("city", "parking", "small", "עיר")) {
-    if (l.bodyType === "hatchback") { match += 8; reasons.push("Compact - easy city parking"); }
+    if (l.bodyType === "hatchback") { match += 8; reasons.push("קומפקטי — קל לחנות בעיר"); }
   }
-  if (l.sellerType === "dealer") reasons.push("Dealer - check warranty terms");
+  if (l.sellerType === "dealer") reasons.push("סוחר — בדקו תנאי אחריות");
 
   const daysOld = (now.getTime() - new Date(l.postedAt).getTime()) / 86400000;
-  if (daysOld <= 2) reasons.push("Fresh listing");
+  if (daysOld <= 2) reasons.push("מודעה חדשה");
 
   const matchScore = Math.max(0, Math.min(100, match));
   const total = Math.round(matchScore * 0.55 + dealScore * 0.45);

@@ -19,7 +19,7 @@ export async function POST(req: Request) {
     if (e instanceof Anthropic.APIError) {
       console.error(`Claude API error ${e.status}:`, e.message);
       const res = fallbackChat(history, prefs);
-      return NextResponse.json({ ...res, reply: `${res.reply}\n\n_(AI temporarily unavailable — showing rule-based results.)_` });
+      return NextResponse.json({ ...res, reply: `${res.reply}\n\n_(ה־AI לא זמין כרגע — מוצגות תוצאות בסיסיות.)_` });
     }
     throw e;
   }

@@ -9,7 +9,7 @@ import { isLikelySameCar } from "./store";
 import type { Listing } from "./types";
 
 const NOW = new Date("2026-11-30T10:00:00Z");
-const pool = generateSeedListings(60, 42, NOW);
+const pool = generateSeedListings(90, 42, NOW);
 
 test("seed data is deterministic", () => {
   assert.deepEqual(generateSeedListings(5, 1, NOW), generateSeedListings(5, 1, NOW));

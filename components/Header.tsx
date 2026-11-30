@@ -1,0 +1,57 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Logo, Menu, X } from "./Icons";
+
+const LINKS = [
+  { href: "/search", label: "מציאת רכב" },
+  { href: "/#deals", label: "עסקאות חמות" },
+  { href: "/sell", label: "מכירת רכב" },
+  { href: "/#how", label: "איך זה עובד" },
+];
+
+export function Brand() {
+  return (
+    <Link href="/" className="brand" aria-label="AutoMoto — דף הבית">
+      <span className="brand__mark"><Logo /></span>
+      <span>Auto<b>Moto</b></span>
+    </Link>
+  );
+}
+
+export default function Header({ solid = false }: { solid?: boolean }) {
+  const [scrolled, setScrolled] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 24);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+  return (
+    <header className={`header ${solid ? "header--solid" : ""} ${scrolled || open ? "header--scrolled" : ""}`}>
+      <div className="container header__in">
+        <Brand />
+        <nav className="nav" aria-label="ניווט ראשי">
+          {LINKS.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
+        </nav>
+        <div className="header__actions">
+          <div className="header__auth">
+            <Link href="/login">התחברות</Link>
+            <Link href="/login?mode=register">הרשמה</Link>
+          </div>
+          <Link href="/search" className="btn btn--primary btn--sm">מצאו לי עסקה</Link>
+          <button className="menu-btn" aria-label={open ? "סגירת תפריט" : "פתיחת תפריט"} aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? <X size={24} /> : <Menu />}
+          </button>
+        </div>
+      </div>
+      {open && (
+        <nav className="mobile-nav" aria-label="ניווט נייד" onClick={() => setOpen(false)}>
+          {LINKS.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
+          <Link href="/login">התחברות / הרשמה</Link>
+        </nav>
+      )}
+    </header>
+  );
+}

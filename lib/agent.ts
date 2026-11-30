@@ -5,6 +5,7 @@ import { allListings, getListing } from "./store";
 import { rankListings, scoreListing } from "./scoring";
 import { parsePreferences } from "./parse-prefs";
 import type { Preferences, ScoredListing } from "./types";
+import { BODY_HE, DEAL_HE, FUEL_HE, GEARBOX_HE, ils, kmFmt, makeHe } from "./i18n";
 
 export interface ChatTurn {
   role: "user" | "assistant";
@@ -42,7 +43,7 @@ How to work:
 - As soon as you know anything useful, call set_preferences with the complete current preferences, then search_listings. Prefer showing a few options early over a long interview.
 - Recommend 2-4 specific listings by id, and say why each fits: price vs. estimated market, mileage, hand, reliability, running costs. Mention red flags honestly.
 - Use get_listing for a closer look and negotiation advice; use compare_listings when the buyer is choosing between cars.
-- Prices are in ILS (₪). "Yad" = number of previous owners. Reply in the buyer's language (Hebrew or English). Keep replies short and scannable.
+- Prices are in ILS (₪). "Yad" = number of previous owners. Reply in the buyer's language (default Hebrew). Keep replies short and scannable.
 - Only talk about listings returned by your tools. Never invent listings, prices or ids.`;
 
 const TOOLS: Anthropic.Beta.BetaTool[] = [
@@ -164,7 +165,7 @@ export async function chat(history: ChatTurn[], prefs: Preferences): Promise<Cha
     });
 
     if (response.stop_reason === "refusal") {
-      reply = "Sorry, I can't help with that request. I can help you find and compare car listings.";
+      reply = "מצטער, לא אוכל לעזור בזה. אשמח לעזור למצוא ולהשוות רכבים.";
       break;
     }
     const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
@@ -186,7 +187,7 @@ export async function chat(history: ChatTurn[], prefs: Preferences): Promise<Cha
   // Show the listings the assistant referenced; otherwise the latest search results.
   const mentioned = [...ctx.shown.values()].filter((s) => reply.includes(s.listing.id));
   const listings = mentioned.length ? mentioned : [...ctx.shown.values()].slice(0, 6);
-  return { reply: reply || "Here's what I found.", preferences: ctx.prefs, listings, mode: "claude" };
+  return { reply: reply || "הנה מה שמצאתי.", preferences: ctx.prefs, listings, mode: "claude" };
 }
 
 /** Works without an API key: rule-based preference parsing + ranking. */
@@ -194,35 +195,33 @@ export function fallbackChat(history: ChatTurn[], prefs: Preferences): ChatResul
   const last = [...history].reverse().find((t) => t.role === "user")?.text ?? "";
   const next = parsePreferences(last, prefs);
   const results = rankListings(allListings(), next, 6);
-  const fmt = (n: number) => `₪${n.toLocaleString("en-US")}`;
   const lines: string[] = [];
   const understood = describePrefs(next);
-  lines.push(understood ? `Got it — looking for ${understood}.` : "Tell me your budget, what you'll use the car for, and any must-haves (e.g. automatic, hybrid, 2020+).");
+  lines.push(understood ? `הבנתי — מחפשים ${understood}.` : "ספרו לי מה התקציב, למה תשתמשו ברכב ומה חובה (למשל אוטומטי, היברידי, 2020 ומעלה).");
   if (results.length) {
-    lines.push(`Top ${results.length} matches:`);
+    lines.push(`**${results.length} ההתאמות הטובות ביותר:**`);
     for (const r of results) {
       const l = r.listing;
-      lines.push(`• ${l.title} — ${fmt(l.price)}, ${l.km.toLocaleString("en-US")} km, hand ${l.hand ?? "?"} (${r.dealRating} deal; market ≈ ${fmt(r.market.estimate)})`);
+      lines.push(`• ${makeHe(l.make)} ${l.model} ${l.year} — ${ils(l.price)}, ${kmFmt(l.km)}, יד ${l.hand ?? "?"} (${DEAL_HE[r.dealRating]}, שווי שוק ≈ ${ils(r.market.estimate)})`);
     }
   } else if (understood) {
-    lines.push("No listings match all of that. Try a higher budget, an older year or more models.");
+    lines.push("לא מצאתי רכב שעונה על הכול. נסו להגדיל תקציב, לרדת בשנתון או להוסיף דגמים.");
   }
-  if (!next.maxPrice) lines.push("What's your max budget?");
-  lines.push("_(Running without an AI key — set ANTHROPIC_API_KEY for full conversation.)_");
+  if (!next.maxPrice) lines.push("מה התקציב המקסימלי?");
+  lines.push("_(מצב בסיסי ללא AI — הגדירו ANTHROPIC_API_KEY לשיחה מלאה.)_");
   return { reply: lines.join("\n"), preferences: next, listings: results, mode: "fallback" };
 }
 
 export function describePrefs(p: Preferences): string {
   const parts: string[] = [];
   if (p.models?.length) parts.push(p.models.join("/"));
-  else if (p.makes?.length) parts.push(p.makes.join("/"));
-  if (p.bodyTypes?.length) parts.push(p.bodyTypes.join("/"));
-  if (p.fuel?.length) parts.push(p.fuel.join("/").replace("_", " "));
-  if (p.gearbox) parts.push(p.gearbox);
-  if (p.maxPrice) parts.push(`under ₪${p.maxPrice.toLocaleString("en-US")}`);
-  if (p.minYear) parts.push(`${p.minYear}+`);
-  if (p.maxKm) parts.push(`under ${p.maxKm.toLocaleString("en-US")} km`);
-  if (p.maxHand) parts.push(`hand ≤ ${p.maxHand}`);
-  if (p.priorities?.length) parts.push(`(${p.priorities.join(", ")})`);
+  else if (p.makes?.length) parts.push(p.makes.map(makeHe).join("/"));
+  if (p.bodyTypes?.length) parts.push(p.bodyTypes.map((b) => BODY_HE[b]).join("/"));
+  if (p.fuel?.length) parts.push(p.fuel.map((f) => FUEL_HE[f]).join("/"));
+  if (p.gearbox) parts.push(GEARBOX_HE[p.gearbox]);
+  if (p.maxPrice) parts.push(`עד ${ils(p.maxPrice)}`);
+  if (p.minYear) parts.push(`משנת ${p.minYear}`);
+  if (p.maxKm) parts.push(`עד ${kmFmt(p.maxKm)}`);
+  if (p.maxHand) parts.push(`עד יד ${p.maxHand}`);
   return parts.join(", ");
 }

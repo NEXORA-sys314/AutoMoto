@@ -14,6 +14,7 @@ export interface CatalogModel {
   engineCc?: number;
   /** Relative reliability / resale strength, 0-1. Used for "reliable" priority. */
   reliability: number;
+  luxury?: boolean;
   aliases?: string[];
 }
 
@@ -42,6 +43,11 @@ export const CATALOG: CatalogModel[] = [
   { make: "Honda", model: "Civic", bodyType: "sedan", fuel: "petrol", newPrice: 160000, engineCc: 1500, reliability: 0.9, aliases: ["סיוויק"] },
   { make: "Volkswagen", model: "Golf", bodyType: "hatchback", fuel: "petrol", newPrice: 165000, engineCc: 1400, reliability: 0.8, aliases: ["גולף"] },
   { make: "Peugeot", model: "3008", bodyType: "suv", fuel: "petrol", newPrice: 195000, engineCc: 1200, reliability: 0.72 },
+  { make: "BMW", model: "3 Series", bodyType: "sedan", fuel: "petrol", newPrice: 330000, engineCc: 2000, reliability: 0.8, luxury: true, aliases: ["סדרה 3"] },
+  { make: "Mercedes", model: "C-Class", bodyType: "sedan", fuel: "petrol", newPrice: 360000, engineCc: 1500, reliability: 0.8, luxury: true, aliases: ["C200", "סי קלאס"] },
+  { make: "Audi", model: "Q5", bodyType: "suv", fuel: "petrol", newPrice: 390000, engineCc: 2000, reliability: 0.8, luxury: true },
+  { make: "Volvo", model: "XC60", bodyType: "suv", fuel: "plugin_hybrid", newPrice: 380000, engineCc: 2000, reliability: 0.84, luxury: true },
+  { make: "Lexus", model: "NX", bodyType: "suv", fuel: "hybrid", newPrice: 370000, engineCc: 2500, reliability: 0.95, luxury: true },
   { make: "Kia", model: "Carnival", bodyType: "minivan", fuel: "petrol", newPrice: 280000, engineCc: 3500, reliability: 0.82, aliases: ["קרניבל"] },
 ];
 
@@ -49,6 +55,7 @@ export const MAKE_ALIASES: Record<string, string> = {
   "טויוטה": "Toyota", "יונדאי": "Hyundai", "קיה": "Kia", "מאזדה": "Mazda", "סקודה": "Skoda",
   "מיצובישי": "Mitsubishi", "סוזוקי": "Suzuki", "טסלה": "Tesla", "ביוואידי": "BYD", "צ'רי": "Chery",
   "סיאט": "Seat", "הונדה": "Honda", "פולקסווגן": "Volkswagen", "פיג'ו": "Peugeot", "vw": "Volkswagen",
+  "ב.מ.וו": "BMW", "במוו": "BMW", "מרצדס": "Mercedes", "אאודי": "Audi", "וולוו": "Volvo", "לקסוס": "Lexus",
 };
 
 export function findCatalogModel(make: string, model: string): CatalogModel | undefined {
@@ -56,3 +63,5 @@ export function findCatalogModel(make: string, model: string): CatalogModel | un
   const md = model.trim().toLowerCase();
   return CATALOG.find((c) => c.make.toLowerCase() === mk && c.model.toLowerCase() === md);
 }
+
+export const LUXURY_MAKES = ["BMW", "Mercedes", "Audi", "Volvo", "Lexus"];

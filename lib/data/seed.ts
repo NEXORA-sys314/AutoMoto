@@ -6,12 +6,12 @@ import { CATALOG } from "./catalog";
  * connected. Clearly marked as demo data in the UI.
  */
 const CITIES: { city: string; region: Region }[] = [
-  { city: "Tel Aviv", region: "center" }, { city: "Ramat Gan", region: "center" },
-  { city: "Petah Tikva", region: "center" }, { city: "Netanya", region: "sharon" },
-  { city: "Kfar Saba", region: "sharon" }, { city: "Jerusalem", region: "jerusalem" },
-  { city: "Haifa", region: "haifa" }, { city: "Karmiel", region: "north" },
-  { city: "Beer Sheva", region: "south" }, { city: "Rishon LeZion", region: "shfela" },
-  { city: "Rehovot", region: "shfela" }, { city: "Ashdod", region: "south" },
+  { city: "תל אביב", region: "center" }, { city: "רמת גן", region: "center" },
+  { city: "פתח תקווה", region: "center" }, { city: "נתניה", region: "sharon" },
+  { city: "כפר סבא", region: "sharon" }, { city: "ירושלים", region: "jerusalem" },
+  { city: "חיפה", region: "haifa" }, { city: "כרמיאל", region: "north" },
+  { city: "באר שבע", region: "south" }, { city: "ראשון לציון", region: "shfela" },
+  { city: "רחובות", region: "shfela" }, { city: "אשדוד", region: "south" },
 ];
 
 const SOURCES: SourceId[] = ["yad2", "yad2", "facebook", "whatsapp"];
@@ -24,7 +24,7 @@ function rng(seed: number) {
   };
 }
 
-export function generateSeedListings(count = 60, seed = 42, now = new Date("2026-11-30T10:00:00Z")): Listing[] {
+export function generateSeedListings(count = 90, seed = 42, now = new Date()): Listing[] {
   const r = rng(seed);
   const out: Listing[] = [];
   for (let i = 0; i < count; i++) {
@@ -68,7 +68,7 @@ export function generateSeedListings(count = 60, seed = 42, now = new Date("2026
       city: loc.city,
       region: loc.region,
       sellerType,
-      description: `${title}, hand ${hand}, ${km.toLocaleString("en-US")} km. ${sellerType === "dealer" ? "Dealer listing, warranty available." : "Private seller, maintained at authorized dealer."}`,
+      description: `${title}, יד ${hand}, ${km.toLocaleString("en-US")} ק"מ. ${sellerType === "dealer" ? "מגרש/סוחר, אפשרות לאחריות." : "מוכר פרטי, טיפולים במוסך מורשה."}`,
       postedAt: posted.toISOString(),
       rawText,
     });
