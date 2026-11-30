@@ -1,10 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { CHAT_EFFORT, getClaude, MODEL, supportsFallbacks } from "./claude";
-import { allListings, getListing } from "./store";
+import { allListings } from "./store";
 import { rankListings, scoreListing } from "./scoring";
 import { parsePreferences } from "./parse-prefs";
-import type { Preferences, ScoredListing } from "./types";
+import type { Listing, Preferences, ScoredListing } from "./types";
 import { BODY_HE, DEAL_HE, FUEL_HE, GEARBOX_HE, ils, kmFmt, makeHe } from "./i18n";
 
 export interface ChatTurn {
@@ -44,6 +44,7 @@ How to work:
 - Recommend 2-4 specific listings by id, and say why each fits: price vs. estimated market, mileage, hand, reliability, running costs. Mention red flags honestly.
 - Use get_listing for a closer look and negotiation advice; use compare_listings when the buyer is choosing between cars.
 - Prices are in ILS (₪). "Yad" = number of previous owners. Reply in the buyer's language (default Hebrew). Keep replies short and scannable.
+- Listings whose id starts with "mine-" were imported by the buyer from their own browsing (e.g. Yad2); treat them like any other listing.
 - Only talk about listings returned by your tools. Never invent listings, prices or ids.`;
 
 const TOOLS: Anthropic.Beta.BetaTool[] = [
@@ -106,8 +107,9 @@ function compact(s: ScoredListing) {
 }
 
 /** Executes tool calls against our own data. State lives in `ctx`. */
-function runTool(name: string, input: unknown, ctx: { prefs: Preferences; shown: Map<string, ScoredListing> }): string {
-  const pool = allListings();
+function runTool(name: string, input: unknown, ctx: { prefs: Preferences; shown: Map<string, ScoredListing>; pool: Listing[] }): string {
+  const pool = ctx.pool;
+  const getListing = (id: string) => pool.find((l) => l.id === id);
   switch (name) {
     case "set_preferences": {
       const parsed = PreferencesSchema.safeParse(input);
@@ -141,11 +143,11 @@ function runTool(name: string, input: unknown, ctx: { prefs: Preferences; shown:
   }
 }
 
-export async function chat(history: ChatTurn[], prefs: Preferences): Promise<ChatResult> {
+export async function chat(history: ChatTurn[], prefs: Preferences, personal: Listing[] = []): Promise<ChatResult> {
   const claude = getClaude();
-  if (!claude) return fallbackChat(history, prefs);
+  if (!claude) return fallbackChat(history, prefs, personal);
 
-  const ctx = { prefs, shown: new Map<string, ScoredListing>() };
+  const ctx = { prefs, shown: new Map<string, ScoredListing>(), pool: [...allListings(), ...personal] };
   const messages: Anthropic.Beta.BetaMessageParam[] = history.map((t) => ({ role: t.role, content: t.text }));
   // Give the model the current filter state (the user may have changed it in the UI).
   // Mid-conversation system message: must follow the latest user turn.
@@ -190,10 +192,10 @@ export async function chat(history: ChatTurn[], prefs: Preferences): Promise<Cha
 }
 
 /** Works without an API key: rule-based preference parsing + ranking. */
-export function fallbackChat(history: ChatTurn[], prefs: Preferences): ChatResult {
+export function fallbackChat(history: ChatTurn[], prefs: Preferences, personal: Listing[] = []): ChatResult {
   const last = [...history].reverse().find((t) => t.role === "user")?.text ?? "";
   const next = parsePreferences(last, prefs);
-  const results = rankListings(allListings(), next, 6);
+  const results = rankListings([...allListings(), ...personal], next, 6);
   const lines: string[] = [];
   const understood = describePrefs(next);
   lines.push(understood ? `הבנתי — מחפשים ${understood}.` : "ספרו לי מה התקציב, למה תשתמשו ברכב ומה חובה (למשל אוטומטי, היברידי, 2020 ומעלה).");

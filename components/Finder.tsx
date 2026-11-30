@@ -6,6 +6,7 @@ import { BODY_HE, FUEL_HE, makeHe } from "@/lib/i18n";
 import DealCard from "./DealCard";
 import ChatWidget, { type ChatResult } from "./ChatWidget";
 import { Sliders } from "./Icons";
+import { readPersonal } from "./usePersonal";
 
 type Sort = "best" | "deal" | "price" | "newest";
 const FUELS: Fuel[] = ["hybrid", "electric", "plugin_hybrid", "petrol", "diesel"];
@@ -37,7 +38,7 @@ export default function Finder({ initialPrefs, initialSort = "best" }: { initial
   const load = useCallback(async (p: Preferences) => {
     const id = ++reqId.current;
     setResults(null);
-    const res = await fetch("/api/listings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ preferences: p, limit: 60 }) });
+    const res = await fetch("/api/listings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ preferences: p, limit: 60, personal: readPersonal() }) });
     const data = await res.json();
     if (id === reqId.current) { setResults(data.results); setTotal(data.total); }
   }, []);
@@ -107,7 +108,7 @@ export default function Finder({ initialPrefs, initialSort = "best" }: { initial
         <div className="results-bar">
           <div>
             <h2>{results ? `${results.length} רכבים נמצאו` : "מחפש…"}</h2>
-            <p className="muted" style={{ margin: 0, color: "var(--ink-3)", fontSize: 14 }}>מתוך {total} מודעות מיד2, Marketplace ווואטסאפ</p>
+            <p className="muted" style={{ margin: 0, color: "var(--ink-3)", fontSize: 14 }}>מתוך {total} מודעות · <a href="/import" style={{ color: "var(--orange-ink)", fontWeight: 600 }}>ייבוא מודעות מיד2</a></p>
           </div>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <button className="btn btn--ghost btn--sm filters-toggle" onClick={() => setFiltersOpen(!filtersOpen)}><Sliders /> סינון</button>

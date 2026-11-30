@@ -28,6 +28,7 @@ export default function DealCard({ s, highlighted = false }: { s: ScoredListing;
   const savePct = (1 - l.price / s.market.estimate) * 100;
   const name = `${makeHe(l.make)} ${l.model}`;
   const isDemo = !l.imageUrl;
+  const mine = l.id.startsWith("mine-");
   return (
     <article className="deal-card" style={highlighted ? { borderColor: "var(--orange)", boxShadow: "0 0 0 3px rgba(244,122,53,.18)" } : undefined}>
       <div className="deal-card__media">
@@ -35,7 +36,8 @@ export default function DealCard({ s, highlighted = false }: { s: ScoredListing;
         <div className="deal-card__tags">
           {s.dealRating === "great" && <span className="tag tag--green">עסקה חמה</span>}
           {highlighted && <span className="tag tag--orange">מומלץ לך</span>}
-          {l.hand === 1 && <span className="tag tag--dark">יד ראשונה</span>}
+          {mine && <span className="tag tag--dark">ייבוא אישי</span>}
+          {!mine && l.hand === 1 && <span className="tag tag--dark">יד ראשונה</span>}
         </div>
         <button className={`fav ${saved ? "on" : ""}`} aria-pressed={saved} aria-label={saved ? "הסרה מהשמורים" : "שמירה"} onClick={() => toggle(l.id)}>
           <Heart />
@@ -65,7 +67,9 @@ export default function DealCard({ s, highlighted = false }: { s: ScoredListing;
             ? <span className="save-pill">{Math.round(savePct)}% מתחת לשוק</span>
             : <span className="save-pill save-pill--neutral">{DEAL_HE[s.dealRating]}</span>}
         </div>
-        <Link href={`/car/${l.id}`} className="btn btn--dark btn--block deal-card__cta">לפרטי הרכב</Link>
+        {mine
+          ? <a href={l.sourceUrl ?? "#"} target="_blank" rel="noreferrer" className="btn btn--dark btn--block deal-card__cta">למודעה המקורית</a>
+          : <Link href={`/car/${l.id}`} className="btn btn--dark btn--block deal-card__cta">לפרטי הרכב</Link>}
       </div>
     </article>
   );

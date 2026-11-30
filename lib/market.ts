@@ -22,13 +22,16 @@ function adjustPrice(comp: Listing, target: Listing): number {
  * pool (same make/model, year ±2); falls back to a depreciation curve.
  */
 export function estimateMarket(target: Listing, pool: Listing[], now = new Date()): MarketEstimate {
-  const comps = pool.filter(
+  const allComps = pool.filter(
     (l) =>
       l.id !== target.id &&
       l.make.toLowerCase() === target.make.toLowerCase() &&
       l.model.toLowerCase() === target.model.toLowerCase() &&
       Math.abs(l.year - target.year) <= 2,
   );
+  // Prefer real listings (imported or ingested) over generated demo data.
+  const real = allComps.filter((l) => !l.id.startsWith("demo-"));
+  const comps = real.length >= 3 ? real : allComps;
   if (comps.length >= 3) {
     const adjusted = comps.map((c) => adjustPrice(c, target));
     const est = median(adjusted);

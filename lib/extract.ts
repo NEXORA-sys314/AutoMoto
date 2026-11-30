@@ -19,9 +19,9 @@ const ExtractedSchema = z.object({
   hand: z.number().int().describe("Owner count ('yad'); 0 if not stated"),
   fuel: z.enum(["petrol", "diesel", "hybrid", "plugin_hybrid", "electric", "unknown"]),
   gearbox: z.enum(["automatic", "manual", "unknown"]),
-  city: z.string().describe("City in English, empty if not stated"),
+  city: z.string().describe("City name in Hebrew, empty if not stated"),
   seller_type: z.enum(["private", "dealer", "unknown"]),
-  summary: z.string().describe("One-line English summary of condition and notable details"),
+  summary: z.string().describe("One-line Hebrew summary of condition and notable details"),
 });
 
 export async function extractListing(text: string, source: SourceId, sourceUrl?: string): Promise<Listing | null> {
@@ -100,4 +100,53 @@ function hash(s: string): string {
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
   return h.toString(36);
+}
+
+/* ---------- Many listings from one page (personal import) ---------- */
+
+const PageSchema = z.object({
+  listings: z.array(ExtractedSchema.omit({ is_car_for_sale: true })).describe("Every car-for-sale ad found in the page text, in page order"),
+});
+
+/**
+ * Extract all car ads from the visible text of a listings page (e.g. a Yad2
+ * results page the user is browsing). Returns at most 60 listings.
+ */
+export async function extractPage(text: string, sourceUrl: string | undefined, source: SourceId): Promise<Listing[]> {
+  const claude = getClaude();
+  const now = new Date().toISOString();
+  if (!claude) {
+    // Fallback: treat each blank-line-separated block as a candidate ad.
+    return text.split(/\n\s*\n/).map((block) => regexExtract(block, source, sourceUrl)).filter((l): l is Listing => !!l && l.price > 0).slice(0, 60)
+      .map((l) => ({ ...l, id: `mine-${l.id}` }));
+  }
+  const response = await claude.messages.parse({
+    model: MODEL,
+    max_tokens: 16000,
+    output_config: { effort: "low", format: zodOutputFormat(PageSchema) },
+    system:
+      "You extract structured data from the visible text of an Israeli used-car listings web page (Hebrew). The text was copied by the user from their own browser and contains navigation, ads and other noise: ignore anything that is not a specific car offered for sale. " +
+      "One object per car ad. Normalize make/model to English names (e.g. טויוטה קורולה -> Toyota, Corolla). Convert prices like '85,000 ₪' to 85000. Never invent values: use 0 / unknown / empty when absent. Skip ads without a make and year.",
+    messages: [{ role: "user", content: `<page url="${sourceUrl ?? ""}">\n${text}\n</page>` }],
+  });
+  const rows = response.parsed_output?.listings ?? [];
+  return rows.filter((e) => e.make && e.year > 1980).slice(0, 60).map((e, i) => ({
+    id: `mine-${hash(`${sourceUrl}|${e.make}|${e.model}|${e.year}|${e.price_ils}|${e.km}|${i}`)}`,
+    source,
+    sourceUrl,
+    title: `${e.make} ${e.model} ${e.year}`,
+    make: e.make,
+    model: e.model,
+    year: e.year,
+    price: e.price_ils,
+    km: e.km,
+    hand: e.hand || undefined,
+    fuel: e.fuel === "unknown" ? undefined : e.fuel,
+    gearbox: e.gearbox === "unknown" ? undefined : e.gearbox,
+    bodyType: CATALOG.find((c) => c.make === e.make && c.model === e.model)?.bodyType,
+    city: e.city || undefined,
+    sellerType: e.seller_type === "unknown" ? undefined : e.seller_type,
+    description: e.summary,
+    postedAt: now,
+  }));
 }

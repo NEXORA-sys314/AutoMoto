@@ -31,6 +31,7 @@ export default function Footer() {
             <ul>
               <li><Link href="/#intel">איך מחשבים שווי שוק</Link></li>
               <li><Link href="/#alerts">התראות על עסקאות</Link></li>
+              <li><Link href="/import">ייבוא מודעות מיד2</Link></li>
               <li><Link href="/sell">הוספת מודעה מוואטסאפ</Link></li>
             </ul>
           </div>

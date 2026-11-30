@@ -82,3 +82,13 @@ test("cross-posted listings are detected as duplicates", () => {
 test("listing with no preferences passes filters", () => {
   assert.ok(pool.every((l) => passesHardFilters(l, {})));
 });
+
+test("personal listings: valid ones pass, junk is dropped", async () => {
+  const { parsePersonal } = await import("./personal");
+  const { regexExtract } = await import("./extract");
+  const l = regexExtract('מאזדה 3 2019, יד 1, 60,000 ק"מ. 78,000 ₪', "yad2", "https://www.yad2.co.il/item/abc")!;
+  const mine = { ...l, id: `mine-${l.id}` };
+  const out = parsePersonal([mine, { id: "demo-1", make: "x" }, "junk", { ...mine, id: "mine-<script>" }]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].make, "Mazda");
+});

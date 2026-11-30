@@ -28,15 +28,17 @@ function render(text: string) {
 function MiniCard({ s }: { s: ScoredListing }) {
   const l = s.listing;
   const save = Math.round((1 - l.price / s.market.estimate) * 100);
+  const mine = l.id.startsWith("mine-");
+  const Tag = mine ? "a" : Link;
   return (
-    <Link href={`/car/${l.id}`} className="mini-car">
+    <Tag href={mine ? l.sourceUrl ?? "#" : `/car/${l.id}`} {...(mine ? { target: "_blank", rel: "noreferrer" } : {})} className="mini-car">
       <span className="mini-car__img"><CarImage src={listingImage(l, 300)} alt="" /></span>
       <span className="mini-car__body">
         <strong>{makeHe(l.make)} {l.model} {l.year}</strong>
         <span className="mini-car__meta num">{kmFmt(l.km)}{l.hand ? ` · יד ${l.hand}` : ""}</span>
         <span className="mini-car__price"><b className="num">{ils(l.price)}</b>{save >= 1 && <em>{save}%−</em>}</span>
       </span>
-    </Link>
+    </Tag>
   );
 }
 
