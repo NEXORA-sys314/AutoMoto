@@ -84,3 +84,9 @@ test("live row: Hebrew make and model map to the catalog, area cleaned, km unkno
   assert.equal(l.km, 0); // not in search rows
   assert.equal(l.engineCc, 1598);
 });
+
+test("placeholder and monthly prices are dropped; more Hebrew makes map", () => {
+  assert.equal(normalizeYad2Ad({ ...LIVE_ROW, price: 1690 }, 2026), null);
+  assert.equal(normalizeYad2Ad({ ...LIVE_ROW, manufacturer: { text: "ב מ וו" }, model: { text: "X6" } }, 2026)!.make, "BMW");
+  assert.equal(normalizeYad2Ad({ ...LIVE_ROW, manufacturer: { text: "לינק אנד קו" }, model: { text: "02" } }, 2026)!.make, "Lynk & Co");
+});

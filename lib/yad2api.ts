@@ -114,7 +114,8 @@ export function normalizeYad2Ad(ad: Obj, yearHint?: number): Listing | null {
   const make = normalizeMake(ad.manufacturer);
   const model = normalizeModel(make, text(ad.model));
   const year = firstYear(ad) ?? yearHint;
-  if (!token || !/^[a-z0-9]{4,20}$/i.test(token) || !price || !make || !model || !year) return null;
+  // Under 5,000 ILS is a monthly payment or a placeholder, not a car's asking price.
+  if (!token || !/^[a-z0-9]{4,20}$/i.test(token) || !price || price < 5000 || !make || !model || !year) return null;
 
   const subModel = text(ad.subModel);
   const address = obj(ad.address);

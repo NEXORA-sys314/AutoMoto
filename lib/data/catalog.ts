@@ -55,7 +55,7 @@ export const MAKE_ALIASES: Record<string, string> = {
   "טויוטה": "Toyota", "יונדאי": "Hyundai", "קיה": "Kia", "מאזדה": "Mazda", "סקודה": "Skoda",
   "מיצובישי": "Mitsubishi", "סוזוקי": "Suzuki", "טסלה": "Tesla", "ביוואידי": "BYD", "צ'רי": "Chery",
   "סיאט": "Seat", "הונדה": "Honda", "פולקסווגן": "Volkswagen", "פיג'ו": "Peugeot", "vw": "Volkswagen",
-  "ב.מ.וו": "BMW", "במוו": "BMW", "מרצדס": "Mercedes", "אאודי": "Audi", "וולוו": "Volvo", "לקסוס": "Lexus",
+  "ב.מ.וו": "BMW", "במוו": "BMW", "ב מ וו": "BMW", "לינק אנד קו": "Lynk & Co", "אם ג'י": "MG", "גילי": "Geely", "ג'ילי": "Geely", "סובארו": "Subaru", "ניסאן": "Nissan", "רנו": "Renault", "שברולט": "Chevrolet", "פורד": "Ford", "אופל": "Opel", "סיטרואן": "Citroen", "דאצ'יה": "Dacia", "לנד רובר": "Land Rover", "ג'יפ": "Jeep", "קופרה": "Cupra", "פולסטאר": "Polestar", "איווייז": "Aiways", "זיקר": "Zeekr", "אקספנג": "Xpeng", "ג'יאיוואן": "Jaecoo", "אומודה": "Omoda", "מרצדס": "Mercedes", "אאודי": "Audi", "וולוו": "Volvo", "לקסוס": "Lexus",
 };
 
 export function findCatalogModel(make: string, model: string): CatalogModel | undefined {
