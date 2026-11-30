@@ -125,7 +125,7 @@ export async function extractPage(text: string, sourceUrl: string | undefined, s
     max_tokens: 16000,
     output_config: { effort: "low", format: zodOutputFormat(PageSchema) },
     system:
-      "You extract structured data from the visible text of an Israeli used-car listings web page (Hebrew). The text was copied by the user from their own browser and contains navigation, ads and other noise: ignore anything that is not a specific car offered for sale. " +
+      "You extract structured data from the visible text of a web page with Israeli used-car ads: a classifieds or dealer site, Facebook Marketplace, or a WhatsApp/Telegram group chat (Hebrew, sometimes English, Arabic or Russian). The text was copied by the user from their own browser and contains navigation, ads, chat chatter and other noise: ignore anything that is not a specific car offered for sale (questions, replies, wanted-to-buy posts). In group chats each sale message is one ad; if the same car is posted twice, return it once. " +
       "One object per car ad. Normalize make/model to English names (e.g. טויוטה קורולה -> Toyota, Corolla). Convert prices like '85,000 ₪' to 85000. Never invent values: use 0 / unknown / empty when absent. Skip ads without a make and year.",
     messages: [{ role: "user", content: `<page url="${sourceUrl ?? ""}">\n${text}\n</page>` }],
   });

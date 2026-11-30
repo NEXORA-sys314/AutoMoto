@@ -15,7 +15,7 @@ export const GEARBOX_HE = { automatic: "אוטומטי", manual: "ידני" } as
 export const REGION_HE: Record<Region, string> = {
   center: "מרכז", sharon: "שרון", jerusalem: "ירושלים", north: "צפון", haifa: "חיפה והקריות", south: "דרום", shfela: "שפלה",
 };
-export const SOURCE_HE: Record<SourceId, string> = { yad2: "יד2", facebook: "Marketplace", whatsapp: "וואטסאפ", manual: "נוסף ע\"י משתמש", demo: "דמו" };
+export const SOURCE_HE: Record<SourceId, string> = { yad2: "יד2", facebook: "Marketplace", whatsapp: "וואטסאפ", telegram: "טלגרם", web: "אתר אחר", manual: "נוסף ע\"י משתמש", demo: "דמו" };
 export const DEAL_HE: Record<DealRating, string> = { great: "עסקה מצוינת", good: "עסקה טובה", fair: "מחיר הוגן", high: "מעל השוק" };
 
 export const ils = (n: number) => `₪${Math.round(n).toLocaleString("he-IL")}`;

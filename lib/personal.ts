@@ -10,7 +10,8 @@ export const MAX_PERSONAL = 300;
 
 const PersonalListing = z.object({
   id: z.string().regex(/^mine-[a-z0-9-]+$/).max(40),
-  source: z.enum(["yad2", "facebook", "whatsapp", "manual"]),
+  source: z.enum(["yad2", "facebook", "whatsapp", "telegram", "web", "manual"]),
+  sourceHost: z.string().max(80).optional(),
   sourceUrl: z.string().url().max(500).optional(),
   title: z.string().max(120),
   make: z.string().max(40),

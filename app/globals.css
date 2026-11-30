@@ -488,3 +488,10 @@ button { cursor: pointer; }
 .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--line); border-top-color: var(--orange); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 960px) { .import__grid { grid-template-columns: 1fr; } }
+.import__h { margin: 0 0 14px; font-size: 20px; }
+.platforms { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.platform { background: var(--bg-soft); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 4px; align-content: start; }
+.platform strong { font-size: 15px; }
+.platform span { font-size: 13.5px; color: var(--ink-2); line-height: 1.5; }
+@media (max-width: 1180px) { .platforms { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .platforms { grid-template-columns: 1fr 1fr; } }

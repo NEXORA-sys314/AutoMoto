@@ -31,7 +31,7 @@ const PreferencesSchema = z.object({
   gearbox: z.enum(["automatic", "manual"]).optional(),
   bodyTypes: z.array(z.enum(["hatchback", "sedan", "suv", "crossover", "wagon", "minivan", "pickup", "coupe"])).optional(),
   regions: z.array(z.enum(["center", "sharon", "jerusalem", "north", "haifa", "south", "shfela"])).optional(),
-  sources: z.array(z.enum(["yad2", "facebook", "whatsapp", "manual", "demo"])).optional(),
+  sources: z.array(z.enum(["yad2", "facebook", "whatsapp", "telegram", "web", "manual", "demo"])).optional(),
   sellerType: z.enum(["private", "dealer"]).optional(),
   priorities: z.array(z.string()).optional(),
 });

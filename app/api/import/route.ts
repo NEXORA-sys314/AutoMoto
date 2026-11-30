@@ -3,6 +3,16 @@ import Anthropic from "@anthropic-ai/sdk";
 import { extractPage } from "@/lib/extract";
 import type { SourceId } from "@/lib/types";
 
+/** Which platform a page came from, by hostname. Anything else is "web". */
+function detectSource(host: string): SourceId {
+  if (!host) return "manual";
+  if (host.includes("yad2")) return "yad2";
+  if (host.includes("facebook.com")) return "facebook";
+  if (host.includes("whatsapp.com")) return "whatsapp";
+  if (host.includes("telegram.org") || host === "t.me") return "telegram";
+  return "web";
+}
+
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -17,11 +27,11 @@ export async function POST(req: Request) {
   if (text.length < 30) return NextResponse.json({ error: "לא התקבל טקסט מהעמוד" }, { status: 400 });
   let url: string | undefined;
   try { url = body?.url ? new URL(body.url).toString() : undefined; } catch { url = undefined; }
-  const host = url ? new URL(url).hostname : "";
-  const source: SourceId = host.includes("yad2") ? "yad2" : host.includes("facebook") ? "facebook" : "manual";
+  const host = url ? new URL(url).hostname.replace(/^www\./, "") : "";
+  const source = detectSource(host);
   try {
-    const listings = await extractPage(text.slice(0, 60000), url, source);
-    return NextResponse.json({ listings, source });
+    const listings = (await extractPage(text.slice(0, 60000), url, source)).map((l) => ({ ...l, sourceHost: host || undefined }));
+    return NextResponse.json({ listings, source, host });
   } catch (e) {
     if (e instanceof Anthropic.APIError) {
       console.error(`Claude API error ${e.status}:`, e.message);

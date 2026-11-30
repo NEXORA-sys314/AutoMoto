@@ -6,6 +6,14 @@ import { readPersonal, usePersonal } from "./usePersonal";
 
 type Status = { kind: "idle" | "busy" | "ok" | "err"; msg?: string };
 
+const PLATFORMS = [
+  { name: "יד2", how: "עמוד תוצאות חיפוש או מודעה בודדת. גללו כדי לטעון עוד מודעות." },
+  { name: "Facebook Marketplace", how: "חפשו רכבים ב־Marketplace או פתחו קבוצת רכב, גללו, ולחצו על הכפתור." },
+  { name: "וואטסאפ ווב", how: "ב־web.whatsapp.com פתחו קבוצת רכבים, גללו למעלה כדי לטעון הודעות, ולחצו." },
+  { name: "טלגרם", how: "ב־web.telegram.org פתחו ערוץ או קבוצת רכבים ולחצו. הודעות שאינן מכירה מסוננות." },
+  { name: "אתרי מגרשים ולוחות", how: "כל אתר של סוחר, יבואן או לוח מודעות: עמוד המלאי או מודעה בודדת." },
+];
+
 function bookmarkletCode(origin: string) {
   return `javascript:(function(){var o='${origin}';var w=window.open(o+'/import?via=bookmark','automoto_import');if(!w){alert('יש לאפשר חלונות קופצים');return;}var d={type:'automoto-import',url:location.href,title:document.title,text:document.body.innerText.slice(0,60000)};var n=0;var t=setInterval(function(){try{w.postMessage(d,o)}catch(e){}if(++n>40)clearInterval(t)},500);window.addEventListener('message',function(e){if(e.origin===o&&e.data==='automoto-ack')clearInterval(t)});})();`;
 }
@@ -26,12 +34,12 @@ export default function ImportTool() {
     setStatus({ kind: "busy", msg: "קורא את העמוד ומזהה מודעות…" });
     try {
       const res = await fetch("/api/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: pageText, url: pageUrl }) });
-      const data = (await res.json()) as { listings?: Listing[]; error?: string };
+      const data = (await res.json()) as { listings?: Listing[]; error?: string; host?: string };
       if (!res.ok) throw new Error(data.error);
       const found = data.listings ?? [];
       const added = add(found);
       setStatus(found.length
-        ? { kind: "ok", msg: `נמצאו ${found.length} מודעות, ${added} חדשות נוספו לרשימה שלך.` }
+        ? { kind: "ok", msg: `נמצאו ${found.length} מודעות${data.host ? ` ב־${data.host}` : ""}, ${added} חדשות נוספו לרשימה שלך.` }
         : { kind: "err", msg: "לא זוהו מודעות רכב בעמוד. ודאו שאתם בעמוד תוצאות או מודעה, וגללו כדי לטעון מודעות." });
     } catch (e) {
       setStatus({ kind: "err", msg: e instanceof Error && e.message ? e.message : "הייבוא נכשל, נסו שוב." });
@@ -64,12 +72,23 @@ export default function ImportTool() {
 
   return (
     <div className="container import">
+      <section aria-labelledby="platforms-h">
+        <h2 id="platforms-h" className="import__h">עובד בכל אתר שבו מוכרים רכבים</h2>
+        <div className="platforms">
+          {PLATFORMS.map((p) => (
+            <div key={p.name} className="platform">
+              <strong>{p.name}</strong>
+              <span>{p.how}</span>
+            </div>
+          ))}
+        </div>
+      </section>
       <div className="import__grid">
         <section className="import-card">
           <span className="import-card__n">1</span>
           <h2>כפתור ייבוא בדפדפן</h2>
-          <p>גררו את הכפתור הכתום לסרגל הסימניות. כשאתם בעמוד של יד2 (תוצאות חיפוש או מודעה), לחצו עליו, והמודעות שמופיעות על המסך ייכנסו ל־AutoMoto עם הערכת שווי.</p>
-          <a ref={bm} className="btn btn--primary bookmarklet" href="#" onClick={(e) => { e.preventDefault(); setStatus({ kind: "err", msg: "אל תלחצו כאן. גררו את הכפתור לסרגל הסימניות, ולחצו עליו כשאתם ביד2." }); }} draggable>
+          <p>גררו את הכפתור הכתום לסרגל הסימניות. בכל אתר שמציג רכבים למכירה, לחצו עליו, והמודעות שעל המסך ייכנסו ל־AutoMoto עם הערכת שווי.</p>
+          <a ref={bm} className="btn btn--primary bookmarklet" href="#" onClick={(e) => { e.preventDefault(); setStatus({ kind: "err", msg: "אל תלחצו כאן. גררו את הכפתור לסרגל הסימניות, ולחצו עליו כשאתם באתר עם רכבים." }); }} draggable>
             ➜ ייבוא ל־AutoMoto
           </a>
           <ul className="import-tips">
@@ -81,7 +100,7 @@ export default function ImportTool() {
         <section className="import-card">
           <span className="import-card__n">2</span>
           <h2>או: העתק־הדבק</h2>
-          <p>בעמוד של יד2 מסמנים הכול (<b>Ctrl+A</b>), מעתיקים (<b>Ctrl+C</b>) ומדביקים כאן. עובד גם בטלפון.</p>
+          <p>בכל אתר או צ׳אט מסמנים הכול (<b>Ctrl+A</b>), מעתיקים (<b>Ctrl+C</b>) ומדביקים כאן. בטלפון אפשר להעתיק גם הודעה בודדת מקבוצת וואטסאפ.</p>
           <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) runImport(text, url || undefined); }} className="import-form">
             <textarea dir="auto" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="הדביקו כאן את תוכן העמוד…" />
             <input type="url" dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="קישור לעמוד (לא חובה)" />

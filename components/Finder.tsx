@@ -108,7 +108,7 @@ export default function Finder({ initialPrefs, initialSort = "best" }: { initial
         <div className="results-bar">
           <div>
             <h2>{results ? `${results.length} רכבים נמצאו` : "מחפש…"}</h2>
-            <p className="muted" style={{ margin: 0, color: "var(--ink-3)", fontSize: 14 }}>מתוך {total} מודעות · <a href="/import" style={{ color: "var(--orange-ink)", fontWeight: 600 }}>ייבוא מודעות מיד2</a></p>
+            <p className="muted" style={{ margin: 0, color: "var(--ink-3)", fontSize: 14 }}>מתוך {total} מודעות · <a href="/import" style={{ color: "var(--orange-ink)", fontWeight: 600 }}>ייבוא מודעות מכל אתר</a></p>
           </div>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <button className="btn btn--ghost btn--sm filters-toggle" onClick={() => setFiltersOpen(!filtersOpen)}><Sliders /> סינון</button>

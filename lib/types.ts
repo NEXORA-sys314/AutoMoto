@@ -1,4 +1,4 @@
-export type SourceId = "yad2" | "facebook" | "whatsapp" | "manual" | "demo";
+export type SourceId = "yad2" | "facebook" | "whatsapp" | "telegram" | "web" | "manual" | "demo";
 
 export type Fuel = "petrol" | "diesel" | "hybrid" | "plugin_hybrid" | "electric";
 export type Gearbox = "automatic" | "manual";
@@ -9,6 +9,8 @@ export interface Listing {
   id: string;
   source: SourceId;
   sourceUrl?: string;
+  /** Website the listing was imported from, e.g. "www.yad2.co.il". */
+  sourceHost?: string;
   title: string;
   make: string;
   model: string;

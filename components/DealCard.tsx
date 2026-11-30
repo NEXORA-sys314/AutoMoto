@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import type { ScoredListing } from "@/lib/types";
-import { DEAL_HE, FUEL_HE, GEARBOX_HE, ils, kmFmt, makeHe } from "@/lib/i18n";
+import { DEAL_HE, FUEL_HE, GEARBOX_HE, SOURCE_HE, ils, kmFmt, makeHe } from "@/lib/i18n";
 import { listingImage } from "@/lib/images";
 import CarImage from "./CarImage";
 import { Heart } from "./Icons";
@@ -36,7 +36,7 @@ export default function DealCard({ s, highlighted = false }: { s: ScoredListing;
         <div className="deal-card__tags">
           {s.dealRating === "great" && <span className="tag tag--green">עסקה חמה</span>}
           {highlighted && <span className="tag tag--orange">מומלץ לך</span>}
-          {mine && <span className="tag tag--dark">ייבוא אישי</span>}
+          {mine && <span className="tag tag--dark">ייבוא · {l.source === "web" && l.sourceHost ? l.sourceHost : SOURCE_HE[l.source]}</span>}
           {!mine && l.hand === 1 && <span className="tag tag--dark">יד ראשונה</span>}
         </div>
         <button className={`fav ${saved ? "on" : ""}`} aria-pressed={saved} aria-label={saved ? "הסרה מהשמורים" : "שמירה"} onClick={() => toggle(l.id)}>
