@@ -10,6 +10,8 @@ import type { Listing } from "./types";
 interface Cursor {
   month?: string;      // "2026-11": budget period
   used?: number;       // requests used this month
+  day?: string;        // "2026-11-30": daily pacing period
+  usedToday?: number;  // requests used today
   year?: number;       // production year being swept
   page?: number;       // next page for that year
   sweeps?: number;     // completed full sweeps
@@ -19,6 +21,7 @@ interface Cursor {
 
 const OLDEST_YEAR_BACK = 15;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const thisYearOf = (d: Date) => d.getUTCFullYear();
 
 export function syncConfig() {
   return {
@@ -40,12 +43,21 @@ export async function runYad2Sync(secret: string): Promise<SyncReport> {
   const thisYear = now.getUTCFullYear();
   const c: Cursor = await rpc<Cursor>("automoto_sync_get", { p_secret: secret });
   if (c.month !== month) { c.month = month; c.used = 0; }
+  const day = now.toISOString().slice(0, 10);
+  if (c.day !== day) { c.day = day; c.usedToday = 0; }
+  c.usedToday ??= 0;
+  // Spread the monthly budget evenly so listings keep updating all month.
+  const daysInMonth = new Date(Date.UTC(thisYearOf(now), now.getUTCMonth() + 1, 0)).getUTCDate();
+  const dailyCap = Math.max(1, Math.ceil(monthlyBudget / daysInMonth));
   c.year ??= thisYear;
   c.page ??= 1;
   c.used ??= 0;
 
-  const allowed = Math.min(perRun, monthlyBudget - c.used);
-  if (allowed <= 0) return { ran: false, reason: `monthly budget of ${monthlyBudget} requests used`, requests: 0, listings: 0, cursor: c };
+  const allowed = Math.min(perRun, monthlyBudget - c.used, dailyCap - c.usedToday);
+  if (allowed <= 0) {
+    const reason = c.used >= monthlyBudget ? `monthly budget of ${monthlyBudget} requests used` : `daily share of ${dailyCap} requests used`;
+    return { ran: false, reason, requests: 0, listings: 0, cursor: c };
+  }
 
   let requests = 0;
   const batch: Listing[] = [];
@@ -79,6 +91,7 @@ export async function runYad2Sync(secret: string): Promise<SyncReport> {
     await rpc<number>("automoto_ingest", { p_secret: secret, p_rows: unique.slice(i, i + 400) });
   }
   c.used += requests;
+  c.usedToday += requests;
   c.lastRun = now.toISOString();
   await rpc("automoto_sync_put", { p_secret: secret, p_state: c });
   return { ran: true, requests, listings: unique.length, cursor: c };
