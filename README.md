@@ -42,6 +42,10 @@ Listings come from the Happy Endpoint Yad2 API on RapidAPI. Every 5 minutes, Sup
 
 Listings come from SocialAPIs (`SOCIALAPIS_TOKEN`). Every 10 minutes, Supabase `pg_cron` calls `/api/sync/facebook`. Each run pages through vehicle listings, newest first, within 35 km of 7 Israeli cities, and stays within `FB_MONTHLY_REQUESTS`. Listings go into the same `automoto_listings` table (ids `fb-…`). Seller information is never stored.
 
+## Dealer sites (automatic)
+
+**Freesbe** (freesbe.com) is a dealer chain selling its own used cars. Every 10 minutes, `/api/sync/dealers` reads 4 of its public per-make and per-model listing pages, one every 3 seconds, as `AutoMotoBot`. The pages come from the sitemap, and the cars are embedded in each page. Its internal API is disallowed in its robots.txt and is never called. Listings get ids `fz-…` and link to the car's page on freesbe.com. Set `DEALER_SYNC=off` to stop.
+
 ## Cross-device sync
 
 Imported listings sync across a user's devices through Supabase (project `automoto`, migration `personal_collections`). There are no accounts: the first import creates a random 24-character sync code, and other devices join by scanning a QR code or opening a link on `/import`. The database stores only a SHA-256 hash of the code. API roles can't read the table directly; all access goes through the `automoto_get` and `automoto_put` functions. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (used on the server only).

@@ -11,7 +11,7 @@ export default function CarActions({ id, name, url, via }: { id: string; name: s
   return (
     <div style={{ display: "grid", gap: 10 }}>
       {url
-        ? <a href={url} target="_blank" rel="noreferrer" className="btn btn--primary btn--lg btn--block">{via ? `למודעה ב${via === "יד2" ? "יד2" : "־Marketplace"} ויצירת קשר עם המוכר` : "ליצירת קשר עם המוכר"}</a>
+        ? <a href={url} target="_blank" rel="noreferrer" className="btn btn--primary btn--lg btn--block">{via ? `למודעה ב${via === "יד2" ? "יד2" : `־${via}`} ויצירת קשר עם המוכר` : "ליצירת קשר עם המוכר"}</a>
         : <button className="btn btn--primary btn--lg btn--block" onClick={() => setPrompt({ text: `איך כדאי לפנות למוכר של ${name} (מזהה ${id}) ומה לבדוק לפני קנייה?`, nonce: Date.now() })}>ליצירת קשר עם המוכר</button>}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
         <button className="btn btn--ghost" onClick={() => toggle(id)} aria-pressed={saved}><Heart /> {saved ? "נשמר" : "שמירה"}</button>

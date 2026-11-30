@@ -44,7 +44,7 @@ How to work:
 - Recommend 2-4 specific listings by id, and say why each fits: price vs. estimated market, mileage, hand, reliability, running costs. Mention red flags honestly.
 - Use get_listing for a closer look and negotiation advice; use compare_listings when the buyer is choosing between cars.
 - Prices are in ILS (₪). "Yad" = number of previous owners. Reply in the buyer's language (default Hebrew). Keep replies short and scannable.
-- Listings whose id starts with "y2-" are live Yad2 ads and "fb-" are live Facebook Marketplace ads; to contact the seller, the buyer opens the ad link. Never ask for or reveal seller personal details.
+- Listings whose id starts with "y2-" are live Yad2 ads and "fb-" are live Facebook Marketplace ads, "fz-" are cars sold by the Freesbe dealer chain; to contact the seller, the buyer opens the ad link. Never ask for or reveal seller personal details.
 - Listings whose id starts with "mine-" were imported by the buyer from their own browsing (e.g. Yad2); treat them like any other listing.
 - Only talk about listings returned by your tools. Never invent listings, prices or ids.`;
 

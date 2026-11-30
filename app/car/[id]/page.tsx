@@ -92,7 +92,7 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
             {s.reasons.map((r) => <li key={r}><span className="ok">✓</span>{r}</li>)}
             {s.warnings.map((w) => <li key={w}><span className="warn">!</span>{w}</li>)}
           </ul>
-          <CarActions id={l.id} name={name} url={l.sourceUrl} via={l.id.startsWith("y2-") ? "יד2" : l.id.startsWith("fb-") ? "Marketplace" : undefined} />
+          <CarActions id={l.id} name={name} url={l.sourceUrl} via={l.id.startsWith("y2-") ? "יד2" : l.id.startsWith("fb-") ? "Marketplace" : l.id.startsWith("fz-") ? "freesbe" : undefined} />
         </aside>
       </div>
       {similar.length > 0 && (
