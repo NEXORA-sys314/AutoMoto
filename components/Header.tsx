@@ -3,8 +3,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Logo, Menu, X } from "./Icons";
 
-const LINKS = [
+const LINKS: { href: string; label: string; badge?: string }[] = [
   { href: "/search", label: "מציאת רכב" },
+  { href: "/chat", label: "העוזר החכם", badge: "AI" },
   { href: "/#deals", label: "עסקאות חמות" },
   { href: "/sell", label: "מכירת רכב" },
   { href: "/#how", label: "איך זה עובד" },
@@ -33,7 +34,7 @@ export default function Header({ solid = false }: { solid?: boolean }) {
       <div className="container header__in">
         <Brand />
         <nav className="nav" aria-label="ניווט ראשי">
-          {LINKS.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
+          {LINKS.map((l) => <Link key={l.href} href={l.href}>{l.label}{l.badge && <span className="nav-badge">{l.badge}</span>}</Link>)}
         </nav>
         <div className="header__actions">
           <div className="header__auth">

@@ -7,7 +7,8 @@ import MarketChart from "@/components/MarketChart";
 import AlertsForm from "@/components/AlertsForm";
 import ChatWidget from "@/components/ChatWidget";
 import CarImage from "@/components/CarImage";
-import { ArrowLeft, Check, Handshake, Scale, Search, TrendDown } from "@/components/Icons";
+import HeroChat from "@/components/HeroChat";
+import { ArrowLeft, Chat, Check, Handshake, Scale, Search } from "@/components/Icons";
 import { allListings } from "@/lib/store";
 import { computeInsights } from "@/lib/insights";
 import { rankListings } from "@/lib/scoring";
@@ -20,8 +21,6 @@ export const dynamic = "force-dynamic";
 export default function Home() {
   const pool = allListings();
   const ins = computeInsights(pool);
-  const top = ins.hotDeals[0];
-  const topSave = top ? Math.round((1 - top.listing.price / top.market.estimate) * 100) : 0;
   const catCounts = Object.fromEntries(CATEGORIES.map((c) => [c.id, rankListings(pool, categoryPrefs(c.id), 1000).length]));
   const maxMakeDiscount = Math.max(...ins.bestMakes.map((m) => m.avgDiscountPct), 1);
 
@@ -36,10 +35,10 @@ export default function Home() {
           <div className="reveal">
             <span className="eyebrow"><i /> {ins.dealsThisWeek} עסקאות חדשות מתחת לשוק השבוע</span>
             <h1>העסקה הבאה שלך<br /><em>על גלגלים</em></h1>
-            <p className="hero__lead">אנחנו סורקים מודעות מיד2, Marketplace וקבוצות וואטסאפ, משווים כל מחיר מבוקש לשווי השוק האמיתי — ומראים לכם בדיוק איפה מסתתרת העסקה.</p>
+            <p className="hero__lead">אנחנו סורקים מודעות מיד2, Marketplace וקבוצות וואטסאפ ומשווים כל מחיר לשווי השוק האמיתי. פשוט ספרו לעוזר החכם מה אתם צריכים, והוא ימצא לכם את העסקה.</p>
             <div className="hero__ctas">
               <Link href="/search" className="btn btn--primary btn--lg">מצאתי את הרכב שלי</Link>
-              <Link href="#deals" className="btn btn--ghost-light btn--lg">לעסקאות החמות</Link>
+              <Link href="/chat" className="btn btn--ghost-light btn--lg"><Chat /> דברו עם העוזר החכם</Link>
             </div>
             <div className="hero__trust">
               <div><strong className="num">{ins.totalListings.toLocaleString("he-IL")}</strong><span>מודעות פעילות</span></div>
@@ -47,23 +46,7 @@ export default function Home() {
               <div><strong>3</strong><span>מקורות במקום אחד</span></div>
             </div>
           </div>
-          {top && (
-            <div className="insight-stack reveal" aria-hidden style={{ animationDelay: ".15s" }}>
-              <div className="glass glass--deal">
-                <div className="glass__row">
-                  <div><div className="glass__title">{makeHe(top.listing.make)} {top.listing.model} {top.listing.year}</div><div className="glass__sub">{top.listing.city} · יד {top.listing.hand}</div></div>
-                  <span className="badge-save">−{topSave}%</span>
-                </div>
-                <div className="glass__price num">{ils(top.listing.price)}<span className="glass__strike">{ils(top.market.estimate)}</span></div>
-                <div className="meter"><i style={{ width: `${top.dealScore}%` }} /></div>
-                <div className="glass__row" style={{ marginTop: 8 }}><span className="glass__sub">ציון עסקה</span><strong className="num">{top.dealScore}/100</strong></div>
-              </div>
-              <div className="glass glass--mini">
-                <span className="ic"><TrendDown /></span>
-                <div><div className="glass__title num">{ins.avgSavingsPct.toFixed(1)}%</div><div className="glass__sub">מתחת לשווי השוק, בממוצע</div></div>
-              </div>
-            </div>
-          )}
+          <div className="reveal" style={{ animationDelay: ".15s" }}><HeroChat /></div>
         </div>
       </section>
 
@@ -165,7 +148,7 @@ export default function Home() {
         <div className="container">
           <div className="section__head"><div><span className="kicker">פשוט וחכם</span><h2>איך זה עובד</h2></div></div>
           <div className="steps">
-            <div className="step"><span className="step__n">1</span><div className="step__ic"><Search size={26} /></div><h3>מחפשים</h3><p>מגדירים תקציב והעדפות — או פשוט מספרים לעוזר החכם מה אתם צריכים.</p></div>
+            <div className="step"><span className="step__n">1</span><div className="step__ic"><Search size={26} /></div><h3>מחפשים או מדברים</h3><p>מסננים לפי תקציב והעדפות, או פשוט מספרים לעוזר החכם מה אתם צריכים, במילים שלכם.</p></div>
             <div className="step"><span className="step__n">2</span><div className="step__ic"><Scale /></div><h3>משווים</h3><p>כל רכב מוצג מול שווי השוק המוערך שלו, עם ציון עסקה ונקודות לבדיקה.</p></div>
             <div className="step"><span className="step__n">3</span><div className="step__ic"><Handshake /></div><h3>סוגרים עסקה</h3><p>יוצרים קשר עם המוכר ומגיעים למשא ומתן עם נתונים ביד.</p></div>
           </div>
