@@ -63,6 +63,14 @@ function normalizeMake(m: unknown): string | undefined {
   return MAKE_ALIASES[he] ?? MAKE_ALIASES[he.replace(/['׳]/g, "'")] ?? he;
 }
 
+/** Map a Hebrew or English model name to the catalog's model name when we know it. */
+function normalizeModel(make: string | undefined, model: string | undefined): string | undefined {
+  if (!model) return undefined;
+  const m = model.trim().toLowerCase();
+  const hit = CATALOG.find((c) => (!make || c.make === make) && (c.model.toLowerCase() === m || (c.aliases ?? []).some((a) => a.toLowerCase() === m)));
+  return hit?.model ?? model.trim();
+}
+
 function normalizeFuel(e: unknown): Fuel | undefined {
   const s = `${text(e) ?? ""} ${textEng(e) ?? ""}`.toLowerCase();
   if (/plug|נטען|פלאג/.test(s)) return "plugin_hybrid";
@@ -104,14 +112,15 @@ export function normalizeYad2Ad(ad: Obj, yearHint?: number): Listing | null {
   const token = str(ad.token);
   const price = num(ad.price);
   const make = normalizeMake(ad.manufacturer);
-  const model = text(ad.model);
+  const model = normalizeModel(make, text(ad.model));
   const year = firstYear(ad) ?? yearHint;
   if (!token || !/^[a-z0-9]{4,20}$/i.test(token) || !price || !make || !model || !year) return null;
 
   const subModel = text(ad.subModel);
   const address = obj(ad.address);
   const area = text(address?.area);
-  const city = text(address?.city) ?? (area && area !== "כל הארץ" ? area : undefined);
+  const rawCity = text(address?.city) ?? (area && area !== "כל הארץ" ? area : undefined);
+  const city = rawCity?.replace(/^אזור\s+/, "").replace(/\s+והסביבה$/, "");
   const meta = obj(ad.metaData);
   const images = Array.isArray(meta?.images) ? (meta!.images as unknown[]) : [];
   const cat = CATALOG.find((c) => c.make === make && c.model.toLowerCase() === model.toLowerCase());

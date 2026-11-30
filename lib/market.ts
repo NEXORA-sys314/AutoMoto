@@ -12,7 +12,8 @@ function median(xs: number[]): number {
 /** Normalize a comparable's price to the target's year/km so medians are fair. */
 function adjustPrice(comp: Listing, target: Listing): number {
   const yearAdj = Math.pow(1 / 0.87, target.year - comp.year);
-  const kmDiff = (comp.km - target.km) / KM_PER_YEAR; // in "years of driving"
+  // Unknown mileage (0) on either side: no adjustment.
+  const kmDiff = comp.km > 0 && target.km > 0 ? (comp.km - target.km) / KM_PER_YEAR : 0; // in "years of driving"
   const kmAdj = 1 + kmDiff * 0.03;
   return comp.price * yearAdj * kmAdj;
 }
@@ -61,7 +62,7 @@ export function estimateMarket(target: Listing, pool: Listing[], now = new Date(
   const cat = findCatalogModel(target.make, target.model);
   const age = Math.max(0, now.getFullYear() - target.year);
   const newPrice = cat?.newPrice ?? target.price * Math.pow(1 / 0.87, age); // unknown model: assume listed price is fair
-  const kmExcess = (target.km - age * KM_PER_YEAR) / KM_PER_YEAR;
+  const kmExcess = target.km > 0 ? (target.km - age * KM_PER_YEAR) / KM_PER_YEAR : 0;
   const est = newPrice * Math.pow(0.87, age) * (1 - Math.max(-0.05, kmExcess * 0.03)) * (1 - ((target.hand ?? 1) - 1) * 0.04);
   return {
     estimate: Math.round(est),

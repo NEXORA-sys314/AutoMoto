@@ -62,3 +62,25 @@ test("diagnostic row description drops seller fields", async () => {
   assert.ok(!d.includes("050-0000000") && !d.includes("052-1111111") && !d.includes("יוסי") && !d.includes("דני"));
   assert.ok(d.includes("62mg90l6") && d.includes("74605"));
 });
+
+// A live row captured by the diagnostic on Nov 30, 2026 (structure + non-personal values).
+const LIVE_ROW = {
+  categoryId: 1, subcategoryId: 21, price: 116000, token: "v8pbl180", adType: "commercial", clientType: "enterprise",
+  address: { area: { id: 18, text: "אזור רמת השרון והרצליה" } }, hand: { id: 1, text: "יד ראשונה" },
+  manufacturer: { id: 21, text: "יונדאי" }, model: { id: 10291, text: "טוסון" },
+  subModel: { id: 100649, text: "Luxury אוט׳ 1.6 (180 כ״ס)" }, vehicleDates: { yearOfProduction: 2023 },
+  engineType: { id: 1101, text: "בנזין" }, engineVolume: 1598,
+  metaData: { coverImage: "https://img.yad2.co.il/Pic/x.jpeg", images: ["https://img.yad2.co.il/Pic/y.jpeg"] },
+  customer: "[removed]",
+};
+
+test("live row: Hebrew make and model map to the catalog, area cleaned, km unknown", () => {
+  const l = normalizeYad2Ad(LIVE_ROW, 2026)!;
+  assert.equal(l.make, "Hyundai");
+  assert.equal(l.model, "Tucson");
+  assert.equal(l.year, 2023); // vehicleDates wins over the search year
+  assert.equal(l.bodyType, "suv");
+  assert.equal(l.city, "רמת השרון והרצליה");
+  assert.equal(l.km, 0); // not in search rows
+  assert.equal(l.engineCc, 1598);
+});

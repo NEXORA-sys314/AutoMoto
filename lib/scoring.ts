@@ -20,7 +20,7 @@ export function passesHardFilters(l: Listing, p: Preferences): boolean {
   if (p.makes?.length && !p.makes.map(lc).includes(lc(l.make))) return false;
   if (p.models?.length && !p.models.map(lc).includes(lc(l.model))) return false;
   if (p.minYear && l.year < p.minYear) return false;
-  if (p.maxKm && l.km > p.maxKm * 1.1) return false;
+  if (p.maxKm && l.km > 0 && l.km > p.maxKm * 1.1) return false;
   if (p.maxHand && (l.hand ?? 1) > p.maxHand) return false;
   if (p.fuel?.length && (!l.fuel || !p.fuel.includes(l.fuel))) return false;
   if (p.gearbox && l.gearbox && l.gearbox !== p.gearbox) return false;
@@ -50,7 +50,8 @@ export function scoreListing(l: Listing, p: Preferences, pool: Listing[], now = 
   }
   const age = now.getFullYear() - l.year;
   const kmPerYear = l.km / Math.max(1, age);
-  if (kmPerYear < 12000) { match += 6; reasons.push(`קילומטראז' נמוך (${Math.round(kmPerYear / 1000)} אלף ק"מ בשנה)`); }
+  if (l.km <= 0) { /* mileage not stated: no bonus or penalty */ }
+  else if (kmPerYear < 12000) { match += 6; reasons.push(`קילומטראז' נמוך (${Math.round(kmPerYear / 1000)} אלף ק"מ בשנה)`); }
   else if (kmPerYear > 22000) { match -= 8; warnings.push(`קילומטראז' גבוה (${Math.round(kmPerYear / 1000)} אלף ק"מ בשנה)`); }
 
   const hand = l.hand ?? 1;
@@ -58,7 +59,7 @@ export function scoreListing(l: Listing, p: Preferences, pool: Listing[], now = 
   else if (hand >= 3) { match -= 6; warnings.push(`יד ${hand} — בקשו היסטוריית טיפולים מלאה`); }
 
   if (p.minYear && l.year >= p.minYear + 2) match += 4;
-  if (p.maxKm && l.km <= p.maxKm * 0.7) match += 4;
+  if (p.maxKm && l.km > 0 && l.km <= p.maxKm * 0.7) match += 4;
 
   const cat = findCatalogModel(l.make, l.model);
   const pri = (p.priorities ?? []).map((s) => s.toLowerCase());

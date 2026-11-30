@@ -19,5 +19,5 @@ export const SOURCE_HE: Record<SourceId, string> = { yad2: "יד2", facebook: "M
 export const DEAL_HE: Record<DealRating, string> = { great: "עסקה מצוינת", good: "עסקה טובה", fair: "מחיר הוגן", high: "מעל השוק" };
 
 export const ils = (n: number) => `₪${Math.round(n).toLocaleString("he-IL")}`;
-export const kmFmt = (n: number) => `${n.toLocaleString("he-IL")} ק"מ`;
+export const kmFmt = (n: number) => (n > 0 ? `${n.toLocaleString("he-IL")} ק"מ` : `ק"מ לא צוין`);
 export const pct = (n: number) => `${Math.round(n)}%`;
