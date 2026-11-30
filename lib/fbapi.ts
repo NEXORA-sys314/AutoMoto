@@ -125,11 +125,29 @@ function httpsUrl(v: unknown): string | undefined {
   try { const u = new URL(s); return u.protocol === "https:" ? u.toString() : undefined; } catch { return undefined; }
 }
 
+/** "120K km", "120,000 ק\"מ", "95 אלף ק\"מ" -> kilometres. */
+function kmFromText(s: string): number | undefined {
+  const m = s.match(/(\d[\d,.]*)\s*(k|K|אלף)?\s*(km|ק"מ|ק״מ|קמ|קילומטר)/);
+  if (!m) return undefined;
+  const n = Number(m[1].replace(/,/g, ""));
+  if (!Number.isFinite(n)) return undefined;
+  return Math.round(m[2] ? n * 1000 : n);
+}
+
+function facebookUrl(v: unknown): string | undefined {
+  const u = httpsUrl(v);
+  return u && /^https:\/\/(www\.|m\.)?facebook\.com\//.test(u) ? u : undefined;
+}
+
 export function normalizeFbListing(it: Obj): Listing | null {
   const id = str(pick(it, "id", "listing_id", "listingId", "marketplace_listing_id"));
   if (!id || !/^\d{5,25}$/.test(id)) return null;
   const title = str(pick(it, "marketplace_listing_title", "title", "name", "custom_title")) ?? "";
+  const subtitles = (Array.isArray(it.custom_sub_titles_with_rendering_flags) ? it.custom_sub_titles_with_rendering_flags : [])
+    .map((s) => str(obj(s)?.subtitle) ?? "").filter(Boolean);
   const parsed = parseVehicleTitle(title);
+  // The year is often in a subtitle ("2018 · 120K km") rather than the title.
+  if (!parsed.year) for (const s of subtitles) { const y = s.match(/\b(19[89]\d|20[0-3]\d)\b/); if (y) { parsed.year = Number(y[1]); break; } }
   const make = str(pick(it, "vehicle_make_display_name", "vehicle_make", "make")) ?? parsed.make;
   const modelRaw = str(pick(it, "vehicle_model_display_name", "vehicle_model", "model")) ?? parsed.model;
   const year = num(pick(it, "vehicle_year", "year")) ?? parsed.year;
@@ -139,7 +157,7 @@ export function normalizeFbListing(it: Obj): Listing | null {
   const mk = MAKE_ALIASES[make] ?? (make === "Mercedes-Benz" ? "Mercedes" : make);
   const cat = CATALOG.find((c) => c.make === mk && [c.model, ...(c.aliases ?? [])].some((n) => n.toLowerCase() === modelRaw.toLowerCase()));
   const model = cat?.model ?? modelRaw;
-  const mileage = num(pick(it, "vehicle_odometer_data.value", "odometer.value", "mileage.value", "mileage", "odometer", "custom_sub_titles_with_rendering_flags.0.subtitle"));
+  const mileage = num(pick(it, "vehicle_odometer_data.value", "odometer.value", "mileage.value", "mileage", "odometer")) ?? kmFromText(subtitles.join(" "));
   const miles = String(pick(it, "vehicle_odometer_data.unit", "odometer.unit", "mileage.unit") ?? "").toUpperCase().includes("MILE");
   const km = mileage ? Math.round(miles ? mileage * 1.609 : mileage) : 0;
   const city = str(pick(it, "location.reverse_geocode.city", "location.city", "location_text.text", "city", "location"));
@@ -150,7 +168,7 @@ export function normalizeFbListing(it: Obj): Listing | null {
   return {
     id: `fb-${id}`,
     source: "facebook",
-    sourceUrl: `https://www.facebook.com/marketplace/item/${id}/`,
+    sourceUrl: facebookUrl(pick(it, "listingUrl", "listing_url", "url")) ?? `https://www.facebook.com/marketplace/item/${id}/`,
     sourceHost: "facebook.com",
     title: `${mk} ${model} ${year}`,
     make: mk,
@@ -163,7 +181,7 @@ export function normalizeFbListing(it: Obj): Listing | null {
     bodyType: cat?.bodyType,
     city: city && city.length <= 60 ? city : undefined,
     description: desc.slice(0, 200) || undefined,
-    imageUrl: httpsUrl(pick(it, "primary_listing_photo.image.uri", "primary_listing_photo.uri", "image.uri", "image_url", "image", "photos.0.uri", "photos.0", "images.0")),
+    imageUrl: httpsUrl(pick(it, "primary_listing_photo.photo_image_url", "primary_listing_photo.image.uri", "primary_listing_photo.uri", "image.uri", "image_url", "image", "photos.0.uri", "photos.0", "images.0")),
     postedAt: created ? new Date(created < 1e12 ? created * 1000 : created).toISOString() : new Date().toISOString(),
   };
 }

@@ -42,3 +42,32 @@ test("miles convert to km; bad rows are skipped", () => {
   assert.equal(normalizeFbListing({ ...ITEM, id: "abc" }), null);
   assert.equal(normalizeFbListing({ ...ITEM, marketplace_listing_title: "Car for sale" }), null);
 });
+
+// Shape captured live from SocialAPIs on Nov 30, 2026 (seller removed).
+const LIVE = {
+  listingUrl: "https://www.facebook.com/marketplace/item/937266966079756/",
+  id: "937266966079756",
+  primary_listing_photo: { id: "1136075215984161", photo_image_url: "https://scontent.fbcdn.net/v/abc.jpg" },
+  listing_price: { formatted_amount: "₪48,000", amount: "48000.00" },
+  location: { reverse_geocode: { city: "קרית עקרון", state: null } },
+  marketplace_listing_title: "טויוטה אוונסיס מחיר מיוחד מציאה ‼️",
+  custom_sub_titles_with_rendering_flags: [{ subtitle: "2014 · 185 אלף ק\"מ" }],
+  marketplace_listing_seller: "[removed]",
+};
+
+test("live shape: Hebrew free-text title, year and km from the subtitle, photo and link fields", () => {
+  const l = normalizeFbListing(LIVE)!;
+  assert.ok(l);
+  assert.equal(l.make, "Toyota");
+  assert.equal(l.model, "אוונסיס");
+  assert.equal(l.year, 2014);
+  assert.equal(l.km, 185000);
+  assert.equal(l.price, 48000);
+  assert.equal(l.city, "קרית עקרון");
+  assert.equal(l.imageUrl, "https://scontent.fbcdn.net/v/abc.jpg");
+  assert.equal(l.sourceUrl, "https://www.facebook.com/marketplace/item/937266966079756/");
+});
+
+test("live shape without any year is skipped", () => {
+  assert.equal(normalizeFbListing({ ...LIVE, custom_sub_titles_with_rendering_flags: [{ subtitle: "" }] }), null);
+});
