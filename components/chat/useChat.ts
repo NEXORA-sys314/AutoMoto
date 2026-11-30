@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Preferences, ScoredListing } from "@/lib/types";
 import { readPersonal } from "../usePersonal";
+import { readShowDemo } from "../useShowDemo";
 
 export interface Turn { role: "user" | "assistant"; text: string; listings?: ScoredListing[] }
 export interface ChatResult { reply: string; preferences: Preferences; listings: ScoredListing[]; mode: "claude" | "fallback" }
@@ -44,7 +45,7 @@ export function useChat(initialPrefs: Preferences = {}, onResult?: (r: ChatResul
     try {
       const res = await fetch("/api/chat", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ history: next.map(({ role, text }) => ({ role, text })), preferences: prefsRef.current, personal: readPersonal() }),
+        body: JSON.stringify({ history: next.map(({ role, text }) => ({ role, text })), preferences: prefsRef.current, personal: readPersonal(), includeDemo: readShowDemo() }),
       });
       const data = (await res.json()) as ChatResult & { error?: string };
       if (!res.ok) throw new Error(data.error);

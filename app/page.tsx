@@ -8,6 +8,7 @@ import AlertsForm from "@/components/AlertsForm";
 import ChatWidget from "@/components/ChatWidget";
 import CarImage from "@/components/CarImage";
 import HeroChat from "@/components/HeroChat";
+import PersonalDeals from "@/components/PersonalDeals";
 import { ArrowLeft, Chat, Check, Handshake, Scale, Search } from "@/components/Icons";
 import { allListings } from "@/lib/store";
 import { computeInsights } from "@/lib/insights";
@@ -53,12 +54,14 @@ export default function Home() {
       {/* Search */}
       <div className="container search-wrap"><SearchPanel /></div>
 
+      <PersonalDeals />
+
       {/* Hot deals */}
       <section className="section" id="deals">
         <div className="container">
           <div className="section__head">
             <div>
-              <span className="kicker">נבחרו על ידי מנוע ההשוואה שלנו</span>
+              <span className="kicker">דוגמאות להמחשה · נבחרו על ידי מנוע ההשוואה</span>
               <h2>עסקאות חמות</h2>
               <p className="section__lead">הרכבים עם הפער הגדול ביותר בין המחיר המבוקש לשווי השוק — עכשיו.</p>
             </div>

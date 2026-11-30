@@ -12,6 +12,7 @@ const PersonalListing = z.object({
   id: z.string().regex(/^mine-[a-z0-9-]+$/).max(40),
   source: z.enum(["yad2", "facebook", "whatsapp", "telegram", "web", "manual"]),
   sourceHost: z.string().max(80).optional(),
+  imageUrl: z.string().url().startsWith("https://").max(1000).optional(),
   sourceUrl: z.string().url().max(500).optional(),
   title: z.string().max(120),
   make: z.string().max(40),

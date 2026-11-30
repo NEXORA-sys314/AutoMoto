@@ -143,11 +143,16 @@ function runTool(name: string, input: unknown, ctx: { prefs: Preferences; shown:
   }
 }
 
-export async function chat(history: ChatTurn[], prefs: Preferences, personal: Listing[] = []): Promise<ChatResult> {
-  const claude = getClaude();
-  if (!claude) return fallbackChat(history, prefs, personal);
+function sharedPool(includeDemo: boolean): Listing[] {
+  const all = allListings();
+  return includeDemo ? all : all.filter((l) => !l.id.startsWith("demo-"));
+}
 
-  const ctx = { prefs, shown: new Map<string, ScoredListing>(), pool: [...allListings(), ...personal] };
+export async function chat(history: ChatTurn[], prefs: Preferences, personal: Listing[] = [], includeDemo = true): Promise<ChatResult> {
+  const claude = getClaude();
+  if (!claude) return fallbackChat(history, prefs, personal, includeDemo);
+
+  const ctx = { prefs, shown: new Map<string, ScoredListing>(), pool: [...sharedPool(includeDemo), ...personal] };
   const messages: Anthropic.Beta.BetaMessageParam[] = history.map((t) => ({ role: t.role, content: t.text }));
   // Give the model the current filter state (the user may have changed it in the UI).
   // Mid-conversation system message: must follow the latest user turn.
@@ -192,10 +197,10 @@ export async function chat(history: ChatTurn[], prefs: Preferences, personal: Li
 }
 
 /** Works without an API key: rule-based preference parsing + ranking. */
-export function fallbackChat(history: ChatTurn[], prefs: Preferences, personal: Listing[] = []): ChatResult {
+export function fallbackChat(history: ChatTurn[], prefs: Preferences, personal: Listing[] = [], includeDemo = true): ChatResult {
   const last = [...history].reverse().find((t) => t.role === "user")?.text ?? "";
   const next = parsePreferences(last, prefs);
-  const results = rankListings([...allListings(), ...personal], next, 6);
+  const results = rankListings([...sharedPool(includeDemo), ...personal], next, 6);
   const lines: string[] = [];
   const understood = describePrefs(next);
   lines.push(understood ? `הבנתי — מחפשים ${understood}.` : "ספרו לי מה התקציב, למה תשתמשו ברכב ומה חובה (למשל אוטומטי, היברידי, 2020 ומעלה).");

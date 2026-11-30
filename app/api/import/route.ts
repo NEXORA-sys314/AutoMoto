@@ -13,6 +13,11 @@ function detectSource(host: string): SourceId {
   return "web";
 }
 
+function safeImage(v: unknown): string | undefined {
+  if (typeof v !== "string" || v.length > 1000) return undefined;
+  try { const u = new URL(v); return u.protocol === "https:" ? u.toString() : undefined; } catch { return undefined; }
+}
+
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -22,7 +27,7 @@ export const maxDuration = 60;
  * keeps them in the user's own browser.
  */
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => null)) as { text?: string; url?: string } | null;
+  const body = (await req.json().catch(() => null)) as { text?: string; url?: string; image?: string } | null;
   const text = body?.text?.trim() ?? "";
   if (text.length < 30) return NextResponse.json({ error: "לא התקבל טקסט מהעמוד" }, { status: 400 });
   let url: string | undefined;
@@ -30,7 +35,10 @@ export async function POST(req: Request) {
   const host = url ? new URL(url).hostname.replace(/^www\./, "") : "";
   const source = detectSource(host);
   try {
-    const listings = (await extractPage(text.slice(0, 60000), url, source)).map((l) => ({ ...l, sourceHost: host || undefined }));
+    let listings = (await extractPage(text.slice(0, 60000), url, source)).map((l) => ({ ...l, sourceHost: host || undefined }));
+    // A single-ad page: its main image (og:image) is the car's photo.
+    const image = safeImage(body?.image);
+    if (image && listings.length === 1) listings = [{ ...listings[0], imageUrl: image }];
     return NextResponse.json({ listings, source, host });
   } catch (e) {
     if (e instanceof Anthropic.APIError) {

@@ -16,7 +16,7 @@ const PLATFORMS = [
 ];
 
 function bookmarkletCode(origin: string) {
-  return `javascript:(function(){var o='${origin}';var w=window.open(o+'/import?via=bookmark','automoto_import');if(!w){alert('יש לאפשר חלונות קופצים');return;}var d={type:'automoto-import',url:location.href,title:document.title,text:document.body.innerText.slice(0,60000)};var n=0;var t=setInterval(function(){try{w.postMessage(d,o)}catch(e){}if(++n>40)clearInterval(t)},500);window.addEventListener('message',function(e){if(e.origin===o&&e.data==='automoto-ack')clearInterval(t)});})();`;
+  return `javascript:(function(){var o='${origin}';var w=window.open(o+'/import?via=bookmark','automoto_import');if(!w){alert('יש לאפשר חלונות קופצים');return;}var m=document.querySelector('meta[property="og:image"]');var d={type:'automoto-import',url:location.href,title:document.title,image:m?m.content:'',text:document.body.innerText.slice(0,60000)};var n=0;var t=setInterval(function(){try{w.postMessage(d,o)}catch(e){}if(++n>40)clearInterval(t)},500);window.addEventListener('message',function(e){if(e.origin===o&&e.data==='automoto-ack')clearInterval(t)});})();`;
 }
 
 export default function ImportTool() {
@@ -31,10 +31,10 @@ export default function ImportTool() {
   // React blocks javascript: URLs in JSX, so set the bookmarklet href directly.
   useEffect(() => { bm.current?.setAttribute("href", bookmarkletCode(window.location.origin)); }, []);
 
-  const runImport = useCallback(async (pageText: string, pageUrl?: string) => {
+  const runImport = useCallback(async (pageText: string, pageUrl?: string, image?: string) => {
     setStatus({ kind: "busy", msg: "קורא את העמוד ומזהה מודעות…" });
     try {
-      const res = await fetch("/api/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: pageText, url: pageUrl }) });
+      const res = await fetch("/api/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: pageText, url: pageUrl, image }) });
       const data = (await res.json()) as { listings?: Listing[]; error?: string; host?: string };
       if (!res.ok) throw new Error(data.error);
       const found = data.listings ?? [];
@@ -50,13 +50,13 @@ export default function ImportTool() {
   // Receive pages sent by the bookmarklet.
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
-      const d = e.data as { type?: string; text?: string; url?: string };
+      const d = e.data as { type?: string; text?: string; url?: string; image?: string };
       if (d?.type !== "automoto-import" || typeof d.text !== "string") return;
       (e.source as Window | null)?.postMessage("automoto-ack", e.origin);
       const key = `${d.url}|${d.text.length}|${d.text.slice(0, 200)}`;
       if (seen.current.has(key)) return;
       seen.current.add(key);
-      runImport(d.text, d.url);
+      runImport(d.text, d.url, typeof d.image === "string" ? d.image : undefined);
     };
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);

@@ -17,5 +17,5 @@ export default function CarImage({ src, alt, eager = false }: { src: string; alt
     );
   }
   // eslint-disable-next-line @next/next/no-img-element
-  return <img ref={ref} src={src} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setFailed(true)} />;
+  return <img ref={ref} referrerPolicy="no-referrer" src={src} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" onError={() => setFailed(true)} />;
 }

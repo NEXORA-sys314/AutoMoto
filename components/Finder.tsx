@@ -7,6 +7,7 @@ import DealCard from "./DealCard";
 import ChatWidget, { type ChatResult } from "./ChatWidget";
 import { Sliders } from "./Icons";
 import { readPersonal } from "./usePersonal";
+import { readShowDemo, useShowDemo } from "./useShowDemo";
 
 type Sort = "best" | "deal" | "price" | "newest";
 const FUELS: Fuel[] = ["hybrid", "electric", "plugin_hybrid", "petrol", "diesel"];
@@ -38,11 +39,12 @@ export default function Finder({ initialPrefs, initialSort = "best" }: { initial
   const load = useCallback(async (p: Preferences) => {
     const id = ++reqId.current;
     setResults(null);
-    const res = await fetch("/api/listings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ preferences: p, limit: 60, personal: readPersonal() }) });
+    const res = await fetch("/api/listings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ preferences: p, limit: 60, personal: readPersonal(), includeDemo: readShowDemo() }) });
     const data = await res.json();
     if (id === reqId.current) { setResults(data.results); setTotal(data.total); }
   }, []);
-  useEffect(() => { load(prefs); }, [prefs, load]);
+  const [showDemo, setShowDemo] = useShowDemo();
+  useEffect(() => { load(prefs); }, [prefs, load, showDemo]);
 
   const set = (patch: Partial<Preferences>) => { setPrefs({ ...prefs, ...patch }); setHighlight(new Set()); };
   const toggle = <T extends string>(arr: T[] | undefined, v: T) => { const s = new Set(arr ?? []); s.has(v) ? s.delete(v) : s.add(v); return s.size ? [...s] : undefined; };
@@ -111,6 +113,7 @@ export default function Finder({ initialPrefs, initialSort = "best" }: { initial
             <p className="muted" style={{ margin: 0, color: "var(--ink-3)", fontSize: 14 }}>מתוך {total} מודעות · <a href="/import" style={{ color: "var(--orange-ink)", fontWeight: 600 }}>ייבוא מודעות מכל אתר</a></p>
           </div>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <label className="demo-toggle"><input type="checkbox" checked={showDemo} onChange={(e) => setShowDemo(e.target.checked)} /> כולל רכבי דמו</label>
             <button className="btn btn--ghost btn--sm filters-toggle" onClick={() => setFiltersOpen(!filtersOpen)}><Sliders /> סינון</button>
             <label className="field"><span className="sr-only">מיון</span>
               <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
@@ -128,7 +131,9 @@ export default function Finder({ initialPrefs, initialSort = "best" }: { initial
         {results?.length === 0 && (
           <div className="empty-state">
             <h3>לא מצאנו רכב שעונה על כל הדרישות</h3>
-            <p>נסו להרחיב את טווח המחיר או השנתון — או ספרו לעוזר החכם מה חשוב לכם.</p>
+            {showDemo
+              ? <p>נסו להרחיב את טווח המחיר או השנתון, או ספרו לעוזר החכם מה חשוב לכם.</p>
+              : <p>מוצגים רק רכבים אמיתיים שייבאתם. <a href="/import" style={{ color: "var(--orange-ink)", fontWeight: 600 }}>ייבאו מודעות</a> מיד2, Marketplace או וואטסאפ, או הפעילו את רכבי הדמו.</p>}
           </div>
         )}
       </section>
