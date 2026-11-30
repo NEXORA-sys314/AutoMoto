@@ -34,8 +34,12 @@ Without `ANTHROPIC_API_KEY` the app still works: chat and listing extraction fal
 
 Until real sources are connected, the app shows about 90 generated demo listings with stock photos, marked "תמונה להמחשה" ("illustrative photo").
 
+## Cross-device sync
+
+Imported listings sync across a user's devices through Supabase (project `automoto`, migration `personal_collections`). There are no accounts: the first import creates a random 24-character sync code, and other devices join by scanning a QR code or opening a link on `/import`. The database stores only a SHA-256 hash of the code. API roles can't read the table directly; all access goes through the `automoto_get` and `automoto_put` functions. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (used on the server only).
+
 ## Before production
 
-- Replace the JSON store with Postgres or Supabase. Vercel's filesystem is read-only, so pasted listings and alerts currently live in memory only.
+- Move the shared listings and deal alerts to Supabase too. Vercel's filesystem is read-only, so listings pasted on `/sell` and alert sign-ups currently live in memory only.
 - Add an email provider (for example, Resend) so deal alerts are actually sent.
 - Add authentication, and verify the WhatsApp webhook signature.

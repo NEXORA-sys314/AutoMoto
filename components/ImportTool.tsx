@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Listing, ScoredListing } from "@/lib/types";
 import DealCard from "./DealCard";
+import SyncPanel from "./SyncPanel";
 import { readPersonal, usePersonal } from "./usePersonal";
 
 type Status = { kind: "idle" | "busy" | "ok" | "err"; msg?: string };
@@ -115,11 +116,13 @@ export default function ImportTool() {
         </div>
       )}
 
+      <SyncPanel />
+
       <section className="import-results">
         <div className="results-bar">
           <div>
             <h2>הרכבים שייבאתם ({items.length})</h2>
-            <p style={{ margin: 0, color: "var(--ink-3)", fontSize: 14 }}>נשמרים רק בדפדפן הזה. הם מופיעים גם בחיפוש ובשיחה עם העוזר החכם.</p>
+            <p style={{ margin: 0, color: "var(--ink-3)", fontSize: 14 }}>מסונכרנים בין המכשירים שלך, ומופיעים גם בחיפוש ובשיחה עם העוזר החכם.</p>
           </div>
           {items.length > 0 && <button className="btn btn--ghost btn--sm" onClick={() => { if (confirm("למחוק את כל הרכבים שייבאתם?")) clear(); }}>מחיקת הכול</button>}
         </div>

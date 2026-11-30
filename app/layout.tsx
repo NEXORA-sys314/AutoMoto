@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import SyncBoot from "@/components/SyncBoot";
 
 export const metadata: Metadata = {
   title: "AutoMoto — העסקה הבאה שלך על גלגלים",
@@ -16,7 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
         <link rel="preconnect" href="https://images.unsplash.com" />
       </head>
-      <body>{children}</body>
+      <body>{children}<SyncBoot /></body>
     </html>
   );
 }
