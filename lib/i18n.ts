@@ -4,7 +4,7 @@ export const MAKE_HE: Record<string, string> = {
   Toyota: "טויוטה", Hyundai: "יונדאי", Kia: "קיה", Mazda: "מאזדה", Skoda: "סקודה", Mitsubishi: "מיצובישי",
   Suzuki: "סוזוקי", Tesla: "טסלה", BYD: "BYD", Chery: "צ'רי", Seat: "סיאט", Honda: "הונדה",
   Volkswagen: "פולקסווגן", Peugeot: "פיג'ו", BMW: "ב.מ.וו", Mercedes: "מרצדס", Audi: "אאודי", Volvo: "וולוו", Lexus: "לקסוס",
-  "Lynk & Co": "לינק אנד קו", GMC: "ג'י.אם.סי", Porsche: "פורשה", Jaguar: "יגואר", Mini: "מיני", Cadillac: "קאדילק", Dodge: "דודג'", RAM: "ראם", Infiniti: "אינפיניטי", "Alfa Romeo": "אלפא רומיאו", Fiat: "פיאט", Smart: "סמארט", Leapmotor: "ליפמוטור", MG: "אם ג'י", Geely: "ג'ילי", Subaru: "סובארו", Nissan: "ניסאן", Renault: "רנו", Chevrolet: "שברולט", Ford: "פורד", Opel: "אופל", Citroen: "סיטרואן", Dacia: "דאצ'יה", "Land Rover": "לנד רובר", Jeep: "ג'יפ", Cupra: "קופרה", Polestar: "פולסטאר", Zeekr: "זיקר", Xpeng: "אקספנג", Jaecoo: "ג'יאקו", Omoda: "אומודה",
+  "Lynk & Co": "לינק אנד קו", GMC: "ג'י.אם.סי", Porsche: "פורשה", Jaguar: "יגואר", Mini: "מיני", Cadillac: "קאדילק", Dodge: "דודג'", RAM: "ראם", Infiniti: "אינפיניטי", "Alfa Romeo": "אלפא רומיאו", Fiat: "פיאט", Smart: "סמארט", Leapmotor: "ליפמוטור", Aion: "איון", Isuzu: "איסוזו", MG: "אם ג'י", Geely: "ג'ילי", Subaru: "סובארו", Nissan: "ניסאן", Renault: "רנו", Chevrolet: "שברולט", Ford: "פורד", Opel: "אופל", Citroen: "סיטרואן", Dacia: "דאצ'יה", "Land Rover": "לנד רובר", Jeep: "ג'יפ", Cupra: "קופרה", Polestar: "פולסטאר", Zeekr: "זיקר", Xpeng: "אקספנג", Jaecoo: "ג'יאקו", Omoda: "אומודה",
 };
 export const makeHe = (m: string) => MAKE_HE[m] ?? m;
 
