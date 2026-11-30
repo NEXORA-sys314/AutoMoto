@@ -1,0 +1,84 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { generateSeedListings } from "./data/seed";
+import { estimateMarket } from "./market";
+import { dealRatingFor, passesHardFilters, rankListings } from "./scoring";
+import { parsePreferences } from "./parse-prefs";
+import { regexExtract } from "./extract";
+import { isLikelySameCar } from "./store";
+import type { Listing } from "./types";
+
+const NOW = new Date("2026-11-30T10:00:00Z");
+const pool = generateSeedListings(60, 42, NOW);
+
+test("seed data is deterministic", () => {
+  assert.deepEqual(generateSeedListings(5, 1, NOW), generateSeedListings(5, 1, NOW));
+});
+
+test("cheaper than market rates as a better deal", () => {
+  const m = { estimate: 100000, low: 90000, high: 110000, comparables: 5, method: "comparables" as const };
+  assert.equal(dealRatingFor(85000, m).rating, "great");
+  assert.equal(dealRatingFor(100000, m).rating, "fair");
+  assert.equal(dealRatingFor(115000, m).rating, "high");
+  assert.ok(dealRatingFor(85000, m).score > dealRatingFor(100000, m).score);
+});
+
+test("market estimate is in a sane range", () => {
+  for (const l of pool.slice(0, 20)) {
+    const m = estimateMarket(l, pool, NOW);
+    assert.ok(m.estimate > 0 && m.low <= m.estimate && m.estimate <= m.high, `${l.title}: ${JSON.stringify(m)}`);
+    assert.ok(m.estimate / l.price > 0.5 && m.estimate / l.price < 2, `${l.title} price ${l.price} est ${m.estimate}`);
+  }
+});
+
+test("hard filters are respected", () => {
+  const prefs = { maxPrice: 90000, fuel: ["hybrid" as const], minYear: 2019 };
+  const ranked = rankListings(pool, prefs, 50, NOW);
+  assert.ok(ranked.length > 0);
+  for (const r of ranked) {
+    assert.ok(r.listing.price <= 90000 * 1.05);
+    assert.equal(r.listing.fuel, "hybrid");
+    assert.ok(r.listing.year >= 2019);
+  }
+  assert.ok(ranked.every((r, i) => i === 0 || ranked[i - 1].total >= r.total), "sorted by total");
+});
+
+test("parses English preferences", () => {
+  const p = parsePreferences("Family SUV, automatic, hybrid, budget 150k, from 2020, reliable");
+  assert.equal(p.maxPrice, 150000);
+  assert.equal(p.minYear, 2020);
+  assert.equal(p.gearbox, "automatic");
+  assert.deepEqual(p.fuel, ["hybrid"]);
+  assert.deepEqual(p.bodyTypes, ["suv"]);
+  assert.ok(p.priorities?.includes("family") && p.priorities.includes("reliable"));
+});
+
+test("parses Hebrew preferences", () => {
+  const p = parsePreferences("מחפש טויוטה קורולה היברידית עד 100 אלף");
+  assert.equal(p.maxPrice, 100000);
+  assert.deepEqual(p.makes, ["Toyota"]);
+  assert.deepEqual(p.models, ["Corolla"]);
+  assert.deepEqual(p.fuel, ["hybrid"]);
+});
+
+test("regex extractor reads a Hebrew WhatsApp post", () => {
+  const l = regexExtract('למכירה קורולה 2020, יד 2, 85,000 ק"מ, ראשון לציון. מחיר 92,000 ש"ח', "whatsapp");
+  assert.ok(l);
+  assert.equal(l.make, "Toyota");
+  assert.equal(l.model, "Corolla");
+  assert.equal(l.year, 2020);
+  assert.equal(l.km, 85000);
+  assert.equal(l.hand, 2);
+  assert.equal(l.price, 92000);
+});
+
+test("cross-posted listings are detected as duplicates", () => {
+  const a = pool[0];
+  const b: Listing = { ...a, id: "other", source: "facebook", km: a.km + 500, price: Math.round(a.price * 1.02) };
+  assert.ok(isLikelySameCar(a, b));
+  assert.ok(!isLikelySameCar(a, { ...b, year: a.year - 1 }));
+});
+
+test("listing with no preferences passes filters", () => {
+  assert.ok(pool.every((l) => passesHardFilters(l, {})));
+});
