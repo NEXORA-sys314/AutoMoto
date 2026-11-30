@@ -34,6 +34,10 @@ Without `ANTHROPIC_API_KEY` the app still works: chat and listing extraction fal
 
 Until real sources are connected, the app shows about 90 generated demo listings with stock photos, marked "תמונה להמחשה" ("illustrative photo").
 
+## Yad2 listings (automatic)
+
+Listings come from the Happy Endpoint Yad2 API on RapidAPI. Every 5 minutes, Supabase `pg_cron` calls `/api/sync/yad2` (authorized with `YAD2_SYNC_SECRET`). Each run fetches a few result pages, one production year at a time, and stays within `YAD2_MONTHLY_REQUESTS`. Listings are upserted into `automoto_listings` with a price history, and only listings seen in the last 3 days are public. Seller personal data is never stored: buyers contact sellers through the original Yad2 ad. Once 50 or more real listings exist, demo data is hidden.
+
 ## Cross-device sync
 
 Imported listings sync across a user's devices through Supabase (project `automoto`, migration `personal_collections`). There are no accounts: the first import creates a random 24-character sync code, and other devices join by scanning a QR code or opening a link on `/import`. The database stores only a SHA-256 hash of the code. API roles can't read the table directly; all access goes through the `automoto_get` and `automoto_put` functions. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (used on the server only).

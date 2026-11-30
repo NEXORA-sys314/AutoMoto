@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import fs from "node:fs";
 import path from "node:path";
-import { allListings } from "@/lib/store";
+import { getPool } from "@/lib/pool";
 import { rankListings } from "@/lib/scoring";
 import type { Preferences } from "@/lib/types";
 
@@ -30,6 +30,6 @@ export async function POST(req: Request) {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
     fs.writeFileSync(FILE, JSON.stringify([...existing, alert], null, 2));
   } catch { /* read-only filesystem: kept in memory */ }
-  const matchingNow = rankListings(allListings(), prefs, 1000).filter((s) => s.dealRating === "great" || s.dealRating === "good").length;
+  const matchingNow = rankListings(await getPool(), prefs, 1000).filter((s) => s.dealRating === "great" || s.dealRating === "good").length;
   return NextResponse.json({ ok: true, matchingNow });
 }

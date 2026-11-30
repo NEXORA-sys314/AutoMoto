@@ -10,7 +10,7 @@ import CarImage from "@/components/CarImage";
 import HeroChat from "@/components/HeroChat";
 import PersonalDeals from "@/components/PersonalDeals";
 import { ArrowLeft, Chat, Check, Handshake, Scale, Search } from "@/components/Icons";
-import { allListings } from "@/lib/store";
+import { getPool } from "@/lib/pool";
 import { computeInsights } from "@/lib/insights";
 import { rankListings } from "@/lib/scoring";
 import { CATEGORIES, categoryPrefs } from "@/lib/categories";
@@ -19,8 +19,9 @@ import { ils, makeHe } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
-export default function Home() {
-  const pool = allListings();
+export default async function Home() {
+  const pool = await getPool();
+  const demo = pool.some((l) => l.id.startsWith("demo-"));
   const ins = computeInsights(pool);
   const catCounts = Object.fromEntries(CATEGORIES.map((c) => [c.id, rankListings(pool, categoryPrefs(c.id), 1000).length]));
   const maxMakeDiscount = Math.max(...ins.bestMakes.map((m) => m.avgDiscountPct), 1);
@@ -61,7 +62,7 @@ export default function Home() {
         <div className="container">
           <div className="section__head">
             <div>
-              <span className="kicker">דוגמאות להמחשה · נבחרו על ידי מנוע ההשוואה</span>
+              <span className="kicker">{demo ? "דוגמאות להמחשה · נבחרו על ידי מנוע ההשוואה" : "נבחרו על ידי מנוע ההשוואה, מתעדכן כל כמה דקות"}</span>
               <h2>עסקאות חמות</h2>
               <p className="section__lead">הרכבים עם הפער הגדול ביותר בין המחיר המבוקש לשווי השוק — עכשיו.</p>
             </div>

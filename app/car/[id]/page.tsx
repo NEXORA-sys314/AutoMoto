@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 import CarImage from "@/components/CarImage";
 import DealCard from "@/components/DealCard";
 import CarActions from "@/components/CarActions";
-import { allListings, getListing } from "@/lib/store";
+import { getPool } from "@/lib/pool";
 import { rankListings, scoreListing } from "@/lib/scoring";
 import { listingImage } from "@/lib/images";
 import { BODY_HE, DEAL_HE, FUEL_HE, GEARBOX_HE, SOURCE_HE, ils, kmFmt, makeHe } from "@/lib/i18n";
@@ -14,9 +14,9 @@ export const dynamic = "force-dynamic";
 
 export default async function CarPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const l = getListing(id);
+  const pool = await getPool();
+  const l = pool.find((x) => x.id === id);
   if (!l) notFound();
-  const pool = allListings();
   const s = scoreListing(l, {}, pool);
   const name = `${makeHe(l.make)} ${l.model} ${l.year}`;
   const savePct = (1 - l.price / s.market.estimate) * 100;
@@ -36,13 +36,36 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
         <div className="container">
           <div className="crumbs"><Link href="/">דף הבית</Link> / <Link href="/search">מציאת רכב</Link> / {name}</div>
           <h1>{name}</h1>
-          <p>{l.city} · {l.sellerType === "dealer" ? "סוחר" : "מוכר פרטי"} · פורסם ב־{new Date(l.postedAt).toLocaleDateString("he-IL")}</p>
+          <p>{[l.city, l.sellerType === "dealer" ? "סוחר" : l.sellerType === "private" ? "מוכר פרטי" : null, l.id.startsWith("y2-") ? `ביד2 מאז ${new Date(l.firstSeen ?? l.postedAt).toLocaleDateString("he-IL")}` : `פורסם ב־${new Date(l.postedAt).toLocaleDateString("he-IL")}`].filter(Boolean).join(" · ")}</p>
         </div>
       </div>
       <div className="container detail">
         <div>
           <div className="detail__media"><CarImage src={listingImage(l, 1600)} alt={name} eager />{!l.imageUrl && <span className="photo-note">תמונה להמחשה</span>}</div>
           <div className="spec-table">{specs.map(([k, v]) => <div key={k}><span>{k}</span><strong>{v}</strong></div>)}</div>
+          {(l.priceHistory?.length ?? 0) > 1 || l.previousPrice ? (
+            <>
+              <h3 style={{ marginTop: 28 }}>היסטוריית מחיר</h3>
+              <table className="price-history">
+                <thead><tr><th>תאריך</th><th>מחיר</th><th>שינוי</th></tr></thead>
+                <tbody>
+                  {[...(l.priceHistory ?? [])].reverse().map((h, i, arr) => {
+                    const prev = arr[i + 1]?.price;
+                    return (
+                      <tr key={h.at}>
+                        <td>{new Date(h.at).toLocaleDateString("he-IL")}</td>
+                        <td className="num">{ils(h.price)}</td>
+                        <td className={prev && h.price < prev ? "pos" : prev && h.price > prev ? "neg" : ""}>{prev ? `${h.price < prev ? "▼" : "▲"} ${ils(Math.abs(h.price - prev))}` : "—"}</td>
+                      </tr>
+                    );
+                  })}
+                  {l.previousPrice && !(l.priceHistory?.length ?? 0) && (
+                    <tr><td>לפני הירידה האחרונה</td><td className="num">{ils(l.previousPrice)}</td><td>—</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </>
+          ) : null}
           {l.rawText && (<><h3 style={{ marginTop: 28 }}>טקסט המודעה המקורי</h3><div className="raw-text" dir="auto">{l.rawText}</div></>)}
           {l.description && !l.rawText && <p style={{ marginTop: 24, color: "var(--ink-2)" }}>{l.description}</p>}
         </div>
@@ -68,7 +91,7 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
             {s.reasons.map((r) => <li key={r}><span className="ok">✓</span>{r}</li>)}
             {s.warnings.map((w) => <li key={w}><span className="warn">!</span>{w}</li>)}
           </ul>
-          <CarActions id={l.id} name={name} url={l.sourceUrl} />
+          <CarActions id={l.id} name={name} url={l.sourceUrl} viaYad2={l.id.startsWith("y2-")} />
         </aside>
       </div>
       {similar.length > 0 && (

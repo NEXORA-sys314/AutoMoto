@@ -1,0 +1,57 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { normalizeYad2Ad } from "./yad2api";
+
+// The documented /vehicles-search example row (Postman docs / samples/vehicles-search.json).
+const DOC_ROW = {
+  token: "62mg90l6", price: 74605, adType: "commercial",
+  manufacturer: { id: 46, text: "פיג'ו", textEng: "Peugeot" },
+  model: { id: 10655, text: "2008" },
+  subModel: { id: 100989, text: "Premium אוט׳ בנזין 1.2 (130 כ״ס)" },
+  km: 85130, hand: { id: 2, text: "יד שניה" },
+  engineType: { id: 1101, text: "בנזין", textEng: "Petrol" },
+  address: { area: { text: "כל הארץ" } },
+  metaData: { coverImage: "https://img.yad2.co.il/Pic/abc.jpeg" },
+  // Seller fields as seen in live rows: must never end up in a Listing.
+  customer: { name: "דני", phone: "050-0000000" }, searchText: "דני מוכר פיג'ו",
+};
+
+test("documented row normalizes into a full Listing", () => {
+  const l = normalizeYad2Ad(DOC_ROW, 2020)!;
+  assert.ok(l);
+  assert.equal(l.id, "y2-62mg90l6");
+  assert.equal(l.sourceUrl, "https://www.yad2.co.il/vehicles/item/62mg90l6");
+  assert.equal(l.make, "Peugeot");
+  assert.equal(l.model, "2008");
+  assert.equal(l.year, 2020); // from the year we searched
+  assert.equal(l.price, 74605);
+  assert.equal(l.km, 85130);
+  assert.equal(l.hand, 2);
+  assert.equal(l.fuel, "petrol");
+  assert.equal(l.gearbox, "automatic"); // parsed from "אוט׳" in the trim
+  assert.equal(l.sellerType, "dealer");
+  assert.equal(l.city, undefined); // "כל הארץ" is not a location
+  assert.equal(l.imageUrl, "https://img.yad2.co.il/Pic/abc.jpeg");
+});
+
+test("seller personal data is never copied", () => {
+  const json = JSON.stringify(normalizeYad2Ad(DOC_ROW, 2020));
+  assert.ok(!json.includes("050-0000000"));
+  assert.ok(!json.includes("דני"));
+});
+
+test("Hebrew-only make maps to English; own year field wins; price drop kept", () => {
+  const l = normalizeYad2Ad({ ...DOC_ROW, manufacturer: { id: 19, text: "טויוטה" }, model: { text: "Corolla" }, year: 2019, priceBeforeTag: 80000, engineType: { text: "היברידי" } }, 2022)!;
+  assert.equal(l.make, "Toyota");
+  assert.equal(l.year, 2019);
+  assert.equal(l.previousPrice, 80000);
+  assert.equal(l.fuel, "hybrid");
+  assert.equal(l.bodyType, "sedan");
+});
+
+test("rows missing essentials are skipped", () => {
+  assert.equal(normalizeYad2Ad({ ...DOC_ROW, price: 0 }, 2020), null);
+  assert.equal(normalizeYad2Ad({ ...DOC_ROW, token: "../etc" }, 2020), null);
+  assert.equal(normalizeYad2Ad({ ...DOC_ROW }, undefined), null); // no year anywhere
+  assert.equal(normalizeYad2Ad({ ...DOC_ROW, metaData: { coverImage: "http://insecure/x.jpg" } }, 2020)!.imageUrl, undefined);
+});

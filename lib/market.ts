@@ -21,13 +21,26 @@ function adjustPrice(comp: Listing, target: Listing): number {
  * Estimate the fair price for a listing. Uses comparables from the current
  * pool (same make/model, year ±2); falls back to a depreciation curve.
  */
+const indexes = new WeakMap<Listing[], Map<string, Listing[]>>();
+const keyOf = (l: Pick<Listing, "make" | "model">) => `${l.make.toLowerCase()}|${l.model.toLowerCase()}`;
+
+function byModel(pool: Listing[]): Map<string, Listing[]> {
+  let idx = indexes.get(pool);
+  if (!idx) {
+    idx = new Map();
+    for (const l of pool) {
+      const k = keyOf(l);
+      const arr = idx.get(k);
+      if (arr) arr.push(l); else idx.set(k, [l]);
+    }
+    indexes.set(pool, idx);
+  }
+  return idx;
+}
+
 export function estimateMarket(target: Listing, pool: Listing[], now = new Date()): MarketEstimate {
-  const allComps = pool.filter(
-    (l) =>
-      l.id !== target.id &&
-      l.make.toLowerCase() === target.make.toLowerCase() &&
-      l.model.toLowerCase() === target.model.toLowerCase() &&
-      Math.abs(l.year - target.year) <= 2,
+  const allComps = (byModel(pool).get(keyOf(target)) ?? []).filter(
+    (l) => l.id !== target.id && Math.abs(l.year - target.year) <= 2 && l.price > 0,
   );
   // Prefer real listings (imported or ingested) over generated demo data.
   const real = allComps.filter((l) => !l.id.startsWith("demo-"));

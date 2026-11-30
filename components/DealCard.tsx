@@ -48,7 +48,7 @@ export default function DealCard({ s, highlighted = false }: { s: ScoredListing;
         <div className="deal-card__title">
           <div>
             <h3>{name}</h3>
-            <div className="deal-card__meta">{l.year} · {l.city ?? "—"}</div>
+            <div className="deal-card__meta">{[l.year, l.city, l.id.startsWith("y2-") ? "יד2" : null].filter(Boolean).join(" · ")}</div>
           </div>
           <ScoreRing score={s.dealScore} rating={s.dealRating} />
         </div>
@@ -62,6 +62,7 @@ export default function DealCard({ s, highlighted = false }: { s: ScoredListing;
           <div>
             <div className="price-block__now num">{ils(l.price)}</div>
             <div className="price-block__mkt">שווי שוק <s className="num">{ils(s.market.estimate)}</s></div>
+            {l.previousPrice && <div className="price-drop">ירד מ־<span className="num">{ils(l.previousPrice)}</span></div>}
           </div>
           {savePct >= 1
             ? <span className="save-pill">{Math.round(savePct)}% מתחת לשוק</span>

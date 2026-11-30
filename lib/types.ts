@@ -29,6 +29,12 @@ export interface Listing {
   sellerType?: "private" | "dealer";
   postedAt: string; // ISO date
   rawText?: string;
+  /** Earlier asking price, when the source reports a price drop. */
+  previousPrice?: number;
+  /** Price changes we observed over time (oldest first). */
+  priceHistory?: { at: string; price: number }[];
+  /** When we first saw this listing. */
+  firstSeen?: string;
 }
 
 export type Region = "center" | "sharon" | "jerusalem" | "north" | "haifa" | "south" | "shfela";

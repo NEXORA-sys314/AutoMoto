@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { CHAT_EFFORT, getClaude, MODEL, supportsFallbacks } from "./claude";
-import { allListings } from "./store";
+import { getPool } from "./pool";
 import { rankListings, scoreListing } from "./scoring";
 import { parsePreferences } from "./parse-prefs";
 import type { Listing, Preferences, ScoredListing } from "./types";
@@ -44,6 +44,7 @@ How to work:
 - Recommend 2-4 specific listings by id, and say why each fits: price vs. estimated market, mileage, hand, reliability, running costs. Mention red flags honestly.
 - Use get_listing for a closer look and negotiation advice; use compare_listings when the buyer is choosing between cars.
 - Prices are in ILS (₪). "Yad" = number of previous owners. Reply in the buyer's language (default Hebrew). Keep replies short and scannable.
+- Listings whose id starts with "y2-" are live Yad2 ads; to contact the seller, the buyer opens the ad link. Never ask for or reveal seller personal details.
 - Listings whose id starts with "mine-" were imported by the buyer from their own browsing (e.g. Yad2); treat them like any other listing.
 - Only talk about listings returned by your tools. Never invent listings, prices or ids.`;
 
@@ -131,7 +132,7 @@ function runTool(name: string, input: unknown, ctx: { prefs: Preferences; shown:
       const l = getListing(id);
       if (!l) throw new Error(`No listing with id ${id}`);
       const s = scoreListing(l, ctx.prefs, pool);
-      return JSON.stringify({ ...compact(s), description: l.description, originalText: l.rawText, url: l.sourceUrl, postedAt: l.postedAt, marketRange: [s.market.low, s.market.high], marketMethod: s.market.method, comparables: s.market.comparables });
+      return JSON.stringify({ ...compact(s), description: l.description, originalText: l.rawText, url: l.sourceUrl, postedAt: l.postedAt, previousPrice: l.previousPrice, priceHistory: l.priceHistory, firstSeen: l.firstSeen, marketRange: [s.market.low, s.market.high], marketMethod: s.market.method, comparables: s.market.comparables });
     }
     case "compare_listings": {
       const ids = ((input as { ids?: string[] })?.ids ?? []).slice(0, 5);
@@ -143,16 +144,14 @@ function runTool(name: string, input: unknown, ctx: { prefs: Preferences; shown:
   }
 }
 
-function sharedPool(includeDemo: boolean): Listing[] {
-  const all = allListings();
-  return includeDemo ? all : all.filter((l) => !l.id.startsWith("demo-"));
-}
+const sharedPool = (includeDemo: boolean) => getPool({ includeDemo });
 
 export async function chat(history: ChatTurn[], prefs: Preferences, personal: Listing[] = [], includeDemo = true): Promise<ChatResult> {
   const claude = getClaude();
   if (!claude) return fallbackChat(history, prefs, personal, includeDemo);
+  const shared = await sharedPool(includeDemo);
 
-  const ctx = { prefs, shown: new Map<string, ScoredListing>(), pool: [...sharedPool(includeDemo), ...personal] };
+  const ctx = { prefs, shown: new Map<string, ScoredListing>(), pool: [...shared, ...personal] };
   const messages: Anthropic.Beta.BetaMessageParam[] = history.map((t) => ({ role: t.role, content: t.text }));
   // Give the model the current filter state (the user may have changed it in the UI).
   // Mid-conversation system message: must follow the latest user turn.
@@ -197,10 +196,10 @@ export async function chat(history: ChatTurn[], prefs: Preferences, personal: Li
 }
 
 /** Works without an API key: rule-based preference parsing + ranking. */
-export function fallbackChat(history: ChatTurn[], prefs: Preferences, personal: Listing[] = [], includeDemo = true): ChatResult {
+export async function fallbackChat(history: ChatTurn[], prefs: Preferences, personal: Listing[] = [], includeDemo = true): Promise<ChatResult> {
   const last = [...history].reverse().find((t) => t.role === "user")?.text ?? "";
   const next = parsePreferences(last, prefs);
-  const results = rankListings([...sharedPool(includeDemo), ...personal], next, 6);
+  const results = rankListings([...(await sharedPool(includeDemo)), ...personal], next, 6);
   const lines: string[] = [];
   const understood = describePrefs(next);
   lines.push(understood ? `הבנתי — מחפשים ${understood}.` : "ספרו לי מה התקציב, למה תשתמשו ברכב ומה חובה (למשל אוטומטי, היברידי, 2020 ומעלה).");

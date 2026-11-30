@@ -20,7 +20,7 @@ export async function POST(req: Request) {
     // Degrade gracefully to the rule-based assistant if the API is unavailable.
     if (e instanceof Anthropic.APIError) {
       console.error(`Claude API error ${e.status}:`, e.message);
-      const res = fallbackChat(history, prefs, personal, body?.includeDemo !== false);
+      const res = await fallbackChat(history, prefs, personal, body?.includeDemo !== false);
       return NextResponse.json({ ...res, reply: `${res.reply}\n\n_(ה־AI לא זמין כרגע — מוצגות תוצאות בסיסיות.)_` });
     }
     throw e;

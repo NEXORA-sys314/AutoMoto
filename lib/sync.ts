@@ -9,7 +9,7 @@ const KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
 export const syncEnabled = () => Boolean(URL_ && KEY);
 export const isValidCode = (c: unknown): c is string => typeof c === "string" && /^[A-Za-z0-9]{20,64}$/.test(c);
 
-async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+export async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const res = await fetch(`${URL_}/rest/v1/rpc/${fn}`, {
     method: "POST",
     headers: { apikey: KEY!, "content-type": "application/json" },
