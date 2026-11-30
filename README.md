@@ -38,6 +38,10 @@ Until real sources are connected, the app shows about 90 generated demo listings
 
 Listings come from the Happy Endpoint Yad2 API on RapidAPI. Every 5 minutes, Supabase `pg_cron` calls `/api/sync/yad2` (authorized with `YAD2_SYNC_SECRET`). Each run fetches a few result pages, one production year at a time, and stays within `YAD2_MONTHLY_REQUESTS`. Listings are upserted into `automoto_listings` with a price history, and only listings seen in the last 3 days are public. Seller personal data is never stored: buyers contact sellers through the original Yad2 ad. Once 50 or more real listings exist, demo data is hidden.
 
+## Facebook Marketplace listings (automatic)
+
+Listings come from SocialAPIs (`SOCIALAPIS_TOKEN`). Every 10 minutes, Supabase `pg_cron` calls `/api/sync/facebook`. Each run pages through vehicle listings, newest first, within 35 km of 7 Israeli cities, and stays within `FB_MONTHLY_REQUESTS`. Listings go into the same `automoto_listings` table (ids `fb-…`). Seller information is never stored.
+
 ## Cross-device sync
 
 Imported listings sync across a user's devices through Supabase (project `automoto`, migration `personal_collections`). There are no accounts: the first import creates a random 24-character sync code, and other devices join by scanning a QR code or opening a link on `/import`. The database stores only a SHA-256 hash of the code. API roles can't read the table directly; all access goes through the `automoto_get` and `automoto_put` functions. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (used on the server only).

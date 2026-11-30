@@ -157,7 +157,7 @@ export function normalizeYad2Ad(ad: Obj, yearHint?: number): Listing | null {
 
 /* ---------------- diagnostics ---------------- */
 
-const PERSONAL_KEYS = /customer|contact|phone|name|searchtext|email|merchant|user|seller/i;
+const PERSONAL_KEYS = /customer|contact|phone|searchtext|email|merchant|user|seller|actor|profile|owner_name|^name$/i;
 
 /**
  * Describe the structure of a raw API row for debugging: keys, value types and

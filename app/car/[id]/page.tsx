@@ -36,7 +36,7 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
         <div className="container">
           <div className="crumbs"><Link href="/">דף הבית</Link> / <Link href="/search">מציאת רכב</Link> / {name}</div>
           <h1>{name}</h1>
-          <p>{[l.city, l.sellerType === "dealer" ? "סוחר" : l.sellerType === "private" ? "מוכר פרטי" : null, l.id.startsWith("y2-") ? `ביד2 מאז ${new Date(l.firstSeen ?? l.postedAt).toLocaleDateString("he-IL")}` : `פורסם ב־${new Date(l.postedAt).toLocaleDateString("he-IL")}`].filter(Boolean).join(" · ")}</p>
+          <p>{[l.city, l.sellerType === "dealer" ? "סוחר" : l.sellerType === "private" ? "מוכר פרטי" : null, l.id.startsWith("y2-") || l.id.startsWith("fb-") ? `${l.id.startsWith("y2-") ? "ביד2" : "ב־Marketplace"} מאז ${new Date(l.firstSeen ?? l.postedAt).toLocaleDateString("he-IL")}` : `פורסם ב־${new Date(l.postedAt).toLocaleDateString("he-IL")}`].filter(Boolean).join(" · ")}</p>
         </div>
       </div>
       <div className="container detail">
@@ -91,7 +91,7 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
             {s.reasons.map((r) => <li key={r}><span className="ok">✓</span>{r}</li>)}
             {s.warnings.map((w) => <li key={w}><span className="warn">!</span>{w}</li>)}
           </ul>
-          <CarActions id={l.id} name={name} url={l.sourceUrl} viaYad2={l.id.startsWith("y2-")} />
+          <CarActions id={l.id} name={name} url={l.sourceUrl} via={l.id.startsWith("y2-") ? "יד2" : l.id.startsWith("fb-") ? "Marketplace" : undefined} />
         </aside>
       </div>
       {similar.length > 0 && (
