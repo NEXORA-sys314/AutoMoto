@@ -17,7 +17,8 @@ export async function rpc<T>(fn: string, args: Record<string, unknown>): Promise
     cache: "no-store",
   });
   if (!res.ok) throw new Error(`Supabase ${fn} failed: ${res.status} ${(await res.text()).slice(0, 200)}`);
-  return (await res.json()) as T;
+  const body = await res.text();
+  return (body ? JSON.parse(body) : null) as T;
 }
 
 export async function loadCollection(code: string): Promise<{ listings: unknown[]; updatedAt: string | null }> {

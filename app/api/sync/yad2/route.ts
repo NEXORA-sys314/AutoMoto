@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { runYad2Sync } from "@/lib/yad2sync";
+import { debugSearch } from "@/lib/yad2api";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -14,6 +15,9 @@ async function handle(req: Request) {
   const auth = req.headers.get("authorization") ?? "";
   if (!secret || auth !== `Bearer ${secret}`) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   try {
+    if (new URL(req.url).searchParams.get("debug") === "1") {
+      return NextResponse.json(await debugSearch(new Date().getUTCFullYear() - 3));
+    }
     return NextResponse.json(await runYad2Sync(secret));
   } catch (e) {
     console.error("yad2 sync failed", e);

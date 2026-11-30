@@ -144,3 +144,49 @@ export function normalizeYad2Ad(ad: Obj, yearHint?: number): Listing | null {
     previousPrice: before && before > price ? before : undefined,
   };
 }
+
+/* ---------------- diagnostics ---------------- */
+
+const PERSONAL_KEYS = /customer|contact|phone|name|searchtext|email|merchant|user|seller/i;
+
+/**
+ * Describe the structure of a raw API row for debugging: keys, value types and
+ * a few non-personal values (ids, prices, years). Seller fields are dropped.
+ */
+export function describeRow(v: unknown, depth = 0): unknown {
+  if (depth > 3) return typeof v;
+  if (Array.isArray(v)) return v.length ? [describeRow(v[0], depth + 1), `(${v.length} items)`] : [];
+  if (v && typeof v === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(v as Obj)) {
+      if (PERSONAL_KEYS.test(k)) { out[k] = "[removed]"; continue; }
+      out[k] = describeRow(val, depth + 1);
+    }
+    return out;
+  }
+  if (typeof v === "number" || typeof v === "boolean") return v;
+  if (typeof v === "string") return /^https?:/.test(v) ? "url" : v.length <= 40 ? v : `string(${v.length})`;
+  return v === null ? null : typeof v;
+}
+
+/** One search page, returned as structure only, for checking the live format. */
+export async function debugSearch(year: number) {
+  const base = process.env.YAD2_API_BASE || `https://${HOST}`;
+  const q = new URLSearchParams({ vertical: "cars", page: "1", yearMin: String(year), yearMax: String(year) });
+  const res = await fetch(`${base}/vehicles-search?${q}`, {
+    headers: { "x-rapidapi-key": process.env.RAPIDAPI_KEY!, "x-rapidapi-host": HOST }, cache: "no-store",
+  });
+  const raw = await res.text();
+  let json: unknown = null;
+  try { json = JSON.parse(raw); } catch { /* not JSON */ }
+  const data = obj(obj(json)?.data);
+  const firstArrayKey = data ? Object.keys(data).find((k) => Array.isArray(data[k]) && (data[k] as unknown[]).length) : undefined;
+  const rows = firstArrayKey ? (data![firstArrayKey] as Obj[]) : [];
+  return {
+    status: res.status,
+    topLevelKeys: json && typeof json === "object" ? Object.keys(json as Obj) : `non-JSON: ${raw.slice(0, 120)}`,
+    dataKeys: data ? Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Array.isArray(v) ? `array(${v.length})` : describeRow(v)])) : null,
+    firstRow: rows[0] ? describeRow(rows[0]) : null,
+    normalized: rows.slice(0, 3).map((r) => normalizeYad2Ad(r, year)),
+  };
+}

@@ -55,3 +55,10 @@ test("rows missing essentials are skipped", () => {
   assert.equal(normalizeYad2Ad({ ...DOC_ROW }, undefined), null); // no year anywhere
   assert.equal(normalizeYad2Ad({ ...DOC_ROW, metaData: { coverImage: "http://insecure/x.jpg" } }, 2020)!.imageUrl, undefined);
 });
+
+test("diagnostic row description drops seller fields", async () => {
+  const { describeRow } = await import("./yad2api");
+  const d = JSON.stringify(describeRow({ ...DOC_ROW, contactName: "יוסי", phone: "052-1111111" }));
+  assert.ok(!d.includes("050-0000000") && !d.includes("052-1111111") && !d.includes("יוסי") && !d.includes("דני"));
+  assert.ok(d.includes("62mg90l6") && d.includes("74605"));
+});

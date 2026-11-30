@@ -17,6 +17,7 @@ interface Cursor {
   sweeps?: number;     // completed full sweeps
   lastRun?: string;
   lastError?: string;
+  dropped?: number;    // rows the normalizer could not use in the last run
 }
 
 const OLDEST_YEAR_BACK = 15;
@@ -60,6 +61,7 @@ export async function runYad2Sync(secret: string): Promise<SyncReport> {
   }
 
   let requests = 0;
+  let dropped = 0;
   const batch: Listing[] = [];
   try {
     while (requests < allowed) {
@@ -68,7 +70,7 @@ export async function runYad2Sync(secret: string): Promise<SyncReport> {
       requests++;
       for (const ad of res.ads) {
         const l = normalizeYad2Ad(ad, c.year);
-        if (l) batch.push(l);
+        if (l) batch.push(l); else dropped++;
       }
       const lastPage = !res.ads.length || (res.totalPages > 0 && c.page >= res.totalPages);
       if (lastPage) {
@@ -90,6 +92,7 @@ export async function runYad2Sync(secret: string): Promise<SyncReport> {
   for (let i = 0; i < unique.length; i += 400) {
     await rpc<number>("automoto_ingest", { p_secret: secret, p_rows: unique.slice(i, i + 400) });
   }
+  c.dropped = dropped;
   c.used += requests;
   c.usedToday += requests;
   c.lastRun = now.toISOString();
