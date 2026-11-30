@@ -73,7 +73,6 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
         <aside className="detail__card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span className={`save-pill ${savePct >= 1 ? "" : "save-pill--neutral"}`}>{savePct >= 1 ? `${Math.round(savePct)}% מתחת לשוק` : DEAL_HE[s.dealRating]}</span>
-            <span style={{ fontSize: 14, color: "var(--ink-3)" }}>ציון עסקה <strong className="num" style={{ color: "var(--ink)" }}>{s.dealScore}</strong>/100</span>
           </div>
           <div>
             <div className="detail__price num">{ils(l.price)}</div>

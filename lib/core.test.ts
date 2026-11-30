@@ -92,3 +92,18 @@ test("personal listings: valid ones pass, junk is dropped", async () => {
   assert.equal(out.length, 1);
   assert.equal(out[0].make, "Mazda");
 });
+
+test("car valuation: comparables adjusted to year, mileage and hand", async () => {
+  const { valueCar } = await import("./valuation");
+  const base = (i: number, year: number, price: number, km: number, hand = 1): Listing => ({
+    id: `y2-t${i}`, source: "yad2", title: "", make: "Toyota", model: "Corolla", year, price, km, hand, postedAt: NOW.toISOString() });
+  const pool = [base(1, 2020, 90000, 60000), base(2, 2020, 94000, 55000), base(3, 2020, 86000, 70000), base(4, 2019, 80000, 80000), base(5, 2021, 99000, 40000)];
+  const v = valueCar({ make: "Toyota", model: "Corolla", year: 2020, km: 60000, hand: 1 }, pool, NOW)!;
+  assert.equal(v.basis, "comparables");
+  assert.ok(v.estimate > 82000 && v.estimate < 98000, `estimate ${v.estimate}`);
+  assert.ok(v.low <= v.estimate && v.estimate <= v.high);
+  assert.equal(v.similar.length, 5);
+  const older = valueCar({ make: "Toyota", model: "Corolla", year: 2020, km: 60000, hand: 3 }, pool, NOW)!;
+  assert.ok(older.estimate < v.estimate, "a later hand is worth less");
+  assert.equal(valueCar({ make: "Nope", model: "X", year: 2020 }, pool, NOW), null);
+});

@@ -6,10 +6,9 @@ import { Logo, Menu, X } from "./Icons";
 const LINKS: { href: string; label: string; badge?: string }[] = [
   { href: "/search", label: "מציאת רכב" },
   { href: "/chat", label: "העוזר החכם", badge: "AI" },
-  { href: "/#deals", label: "עסקאות חמות" },
+  { href: "/market", label: "שווי רכב" },
   { href: "/import", label: "ייבוא מודעות" },
   { href: "/sell", label: "מכירת רכב" },
-  { href: "/#how", label: "איך זה עובד" },
 ];
 
 export function Brand() {

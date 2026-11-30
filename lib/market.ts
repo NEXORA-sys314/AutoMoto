@@ -10,7 +10,7 @@ function median(xs: number[]): number {
 }
 
 /** Normalize a comparable's price to the target's year/km so medians are fair. */
-function adjustPrice(comp: Listing, target: Listing): number {
+export function adjustPrice(comp: Listing, target: Listing): number {
   const yearAdj = Math.pow(1 / 0.87, target.year - comp.year);
   // Unknown mileage (0) on either side: no adjustment.
   const kmDiff = comp.km > 0 && target.km > 0 ? (comp.km - target.km) / KM_PER_YEAR : 0; // in "years of driving"

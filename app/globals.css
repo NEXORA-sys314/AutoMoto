@@ -541,3 +541,26 @@ button { cursor: pointer; }
 .deal-card__title-link { color: inherit; }
 .deal-card__title-link:hover { color: var(--orange-ink); }
 @media (max-width: 640px) { .gallery__nav { width: 36px; height: 36px; font-size: 22px; } .gallery__thumb { width: 72px; height: 50px; } }
+
+/* How it works: slim strip under the search panel */
+.how-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.how-strip__step { display: flex; align-items: center; gap: 12px; background: var(--bg-soft); border-radius: var(--radius); padding: 12px 16px; }
+.how-strip__ic { width: 36px; height: 36px; border-radius: 10px; background: var(--orange-soft); color: var(--orange-ink); display: grid; place-items: center; flex: none; }
+.how-strip__step b { display: block; font-size: 15px; }
+.how-strip__step span { font-size: 13px; color: var(--ink-3); }
+@media (max-width: 760px) { .how-strip { grid-template-columns: 1fr; gap: 8px; } .how-strip__step { padding: 10px 14px; } }
+
+/* Value calculator */
+.calc { display: grid; gap: 24px; }
+.calc__form { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; gap: 10px; align-items: end; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 22px; box-shadow: var(--shadow); }
+.calc__go { height: 50px; border-radius: var(--radius-sm); }
+.calc__result { display: grid; gap: 18px; }
+.calc__value { background: var(--navy); color: #fff; border-radius: var(--radius-lg); padding: 26px 28px; display: grid; gap: 4px; }
+.calc__label { color: rgba(255,255,255,.7); font-size: 15px; }
+.calc__value strong { font-size: clamp(36px, 5vw, 52px); font-weight: 800; letter-spacing: -.03em; color: var(--orange); line-height: 1.1; }
+.calc__range { color: rgba(255,255,255,.8); font-size: 15px; }
+.calc__tips { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; color: var(--ink-2); font-size: 15px; }
+.calc__basis { font-size: 13.5px; color: var(--ink-3); }
+.calc__similar-h { margin: 8px 0 0; font-size: 20px; }
+@media (max-width: 1100px) { .calc__form { grid-template-columns: repeat(3, minmax(0, 1fr)); } .calc__go { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .calc__form { grid-template-columns: 1fr 1fr; padding: 16px; } }

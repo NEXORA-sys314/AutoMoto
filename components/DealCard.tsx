@@ -7,20 +7,6 @@ import CarImage from "./CarImage";
 import { Heart } from "./Icons";
 import { useFavorites } from "./useFavorites";
 
-function ScoreRing({ score, rating }: { score: number; rating: string }) {
-  const r = 20, c = 2 * Math.PI * r;
-  const color = rating === "great" ? "#12805c" : rating === "good" ? "#36a06b" : rating === "fair" ? "#9aa3ae" : "#e8732f";
-  return (
-    <div className={`score score--${rating}`} title={`ציון עסקה ${score} מתוך 100`} aria-label={`ציון עסקה ${score} מתוך 100`}>
-      <svg viewBox="0 0 46 46" aria-hidden>
-        <circle cx="23" cy="23" r={r} fill="none" stroke="#eef0f3" strokeWidth="4" />
-        <circle cx="23" cy="23" r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(score / 100) * c} ${c}`} />
-      </svg>
-      <span className="num">{score}</span>
-    </div>
-  );
-}
-
 export default function DealCard({ s, highlighted = false }: { s: ScoredListing; highlighted?: boolean }) {
   const { favs, toggle } = useFavorites();
   const l = s.listing;
@@ -54,7 +40,6 @@ export default function DealCard({ s, highlighted = false }: { s: ScoredListing;
             <h3><Link href={href} {...external} className="deal-card__title-link">{name}</Link></h3>
             <div className="deal-card__meta">{[l.year, l.city, l.id.startsWith("y2-") ? "יד2" : l.id.startsWith("fb-") ? "Marketplace" : l.id.startsWith("fz-") ? "freesbe" : null].filter(Boolean).join(" · ")}</div>
           </div>
-          <ScoreRing score={s.dealScore} rating={s.dealRating} />
         </div>
         <div className="specs-row">
           <span className="num">{kmFmt(l.km)}</span>

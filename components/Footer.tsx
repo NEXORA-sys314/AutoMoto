@@ -21,15 +21,14 @@ export default function Footer() {
             <h4>ניווט</h4>
             <ul>
               <li><Link href="/search">מציאת רכב</Link></li>
-              <li><Link href="/#deals">עסקאות חמות</Link></li>
+              <li><Link href="/market">שווי רכב</Link></li>
               <li><Link href="/sell">מכירת רכב</Link></li>
-              <li><Link href="/#how">איך זה עובד</Link></li>
             </ul>
           </div>
           <div>
             <h4>על הפלטפורמה</h4>
             <ul>
-              <li><Link href="/#intel">איך מחשבים שווי שוק</Link></li>
+              <li><Link href="/market">מחירי שוק ומחשבון שווי</Link></li>
               <li><Link href="/#alerts">התראות על עסקאות</Link></li>
               <li><Link href="/import">ייבוא מודעות מכל אתר</Link></li>
               <li><Link href="/sell">הוספת מודעה מוואטסאפ</Link></li>
