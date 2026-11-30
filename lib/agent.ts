@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { getClaude, MODEL } from "./claude";
+import { CHAT_EFFORT, getClaude, MODEL, supportsFallbacks } from "./claude";
 import { allListings, getListing } from "./store";
 import { rankListings, scoreListing } from "./scoring";
 import { parsePreferences } from "./parse-prefs";
@@ -156,9 +156,8 @@ export async function chat(history: ChatTurn[], prefs: Preferences): Promise<Cha
     const response = await claude.beta.messages.create({
       model: MODEL,
       max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "medium" },
+      ...(supportsFallbacks(MODEL) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
+      output_config: { effort: CHAT_EFFORT },
       system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
       tools: TOOLS,
       messages,
