@@ -16,6 +16,12 @@ export default function ChatWidget({ prefs, onResult, initialOpen = false, promp
   const chat = useChat(prefs ?? {}, onResult);
   useEffect(() => { if (prefs) chat.setPrefs(prefs); }, [prefs]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (prompt) { setOpen(true); chat.send(prompt.text); } }, [prompt?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   if (!open) {
     return <button className="chat-fab" onClick={() => setOpen(true)}><span className="dot" /> <Chat /> שאלו את העוזר החכם</button>;
@@ -26,7 +32,7 @@ export default function ChatWidget({ prefs, onResult, initialOpen = false, promp
         <span className="chat-panel__avatar"><Logo /></span>
         <div><strong>העוזר של AutoMoto</strong><span><i className="online" /> זמין עכשיו · מבוסס AI</span></div>
         <Link href="/chat" className="chat-panel__expand" aria-label="פתיחה במסך מלא">מסך מלא</Link>
-        <button className="chat-panel__close" onClick={() => setOpen(false)} aria-label="סגירה"><X /></button>
+        <button className="chat-close chat-close--dark" onClick={() => setOpen(false)} aria-label="סגירת הצ׳אט"><X size={16} /> סגירה</button>
       </header>
       <ChatView turns={chat.turns} busy={chat.busy} onSend={chat.send} />
     </section>

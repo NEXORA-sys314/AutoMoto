@@ -564,3 +564,14 @@ button { cursor: pointer; }
 .calc__similar-h { margin: 8px 0 0; font-size: 20px; }
 @media (max-width: 1100px) { .calc__form { grid-template-columns: repeat(3, minmax(0, 1fr)); } .calc__go { grid-column: 1 / -1; } }
 @media (max-width: 640px) { .calc__form { grid-template-columns: 1fr 1fr; padding: 16px; } }
+
+/* Clear close buttons for the assistant */
+.chat-main__actions { margin-inline-start: auto; display: flex; gap: 8px; align-items: center; }
+.chat-main__head .btn { margin-inline-start: 0; }
+.chat-close { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 7px 14px; font-size: 14px; font-weight: 600; transition: background .2s, border-color .2s; }
+.chat-close:hover { background: var(--bg-soft); border-color: var(--ink-3); }
+.chat-close--dark { margin-inline-start: 0; background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.28); }
+.chat-close--dark:hover { background: rgba(255,255,255,.24); border-color: rgba(255,255,255,.5); }
+.chat-panel__expand { margin-inline-start: auto; }
+.chat-panel__expand, .chat-close { white-space: nowrap; }
+@media (max-width: 640px) { .chat-panel__expand { display: none; } .chat-panel__expand + .chat-close, .chat-close--dark { margin-inline-start: auto; } }
