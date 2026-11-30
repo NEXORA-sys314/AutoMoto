@@ -88,6 +88,12 @@ function gearboxFrom(subModel: string | undefined, gear: unknown): Listing["gear
   return undefined;
 }
 
+function allImages(cover: unknown, rest: unknown[]): string[] | undefined {
+  const urls = [cover, ...rest].map(httpsUrl).filter((u): u is string => !!u);
+  const unique = [...new Set(urls)].slice(0, 20);
+  return unique.length > 1 ? unique : undefined;
+}
+
 function firstYear(ad: Obj): number | undefined {
   const dates = obj(ad.vehicleDates);
   for (const v of [ad.year, ad.yearOfProduction, ad.productionYear, dates?.yearOfProduction, text(ad.year)]) {
@@ -150,6 +156,7 @@ export function normalizeYad2Ad(ad: Obj, yearHint?: number): Listing | null {
     sellerType: ad.adType === "commercial" ? "dealer" : ad.adType === "private" ? "private" : undefined,
     description: subModel,
     imageUrl: httpsUrl(meta?.coverImage) ?? httpsUrl(images[0]),
+    images: allImages(meta?.coverImage, images),
     postedAt: created && !Number.isNaN(Date.parse(created)) ? new Date(created).toISOString() : new Date().toISOString(),
     previousPrice: before && before > price ? before : undefined,
   };

@@ -71,3 +71,9 @@ test("live shape: Hebrew free-text title, year and km from the subtitle, photo a
 test("live shape without any year is skipped", () => {
   assert.equal(normalizeFbListing({ ...LIVE, custom_sub_titles_with_rendering_flags: [{ subtitle: "" }] }), null);
 });
+
+test("motorcycles and scooters are not cars", () => {
+  assert.equal(normalizeFbListing({ ...LIVE, marketplace_listing_title: "1997 Suzuki XF650 אופנוע שטח" }), null);
+  assert.equal(normalizeFbListing({ ...LIVE, marketplace_listing_title: "קטנוע ימאהה 2019" }), null);
+  assert.ok(normalizeFbListing({ ...LIVE, marketplace_listing_title: "2018 Toyota Corolla" }));
+});

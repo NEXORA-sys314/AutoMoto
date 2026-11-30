@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import CarImage from "@/components/CarImage";
+import Gallery from "@/components/Gallery";
+import BackButton from "@/components/BackButton";
 import DealCard from "@/components/DealCard";
 import CarActions from "@/components/CarActions";
 import { getPool } from "@/lib/pool";
@@ -34,14 +35,14 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
       <Header solid />
       <div className="page-head">
         <div className="container">
-          <div className="crumbs"><Link href="/">דף הבית</Link> / <Link href="/search">מציאת רכב</Link> / {name}</div>
+          <div className="crumbs-row"><BackButton /><div className="crumbs"><Link href="/">דף הבית</Link> / <Link href="/search">מציאת רכב</Link> / {name}</div></div>
           <h1>{name}</h1>
           <p>{[l.city, l.sellerType === "dealer" ? "סוחר" : l.sellerType === "private" ? "מוכר פרטי" : null, l.id.startsWith("y2-") || l.id.startsWith("fb-") ? `${l.id.startsWith("y2-") ? "ביד2" : "ב־Marketplace"} מאז ${new Date(l.firstSeen ?? l.postedAt).toLocaleDateString("he-IL")}` : `פורסם ב־${new Date(l.postedAt).toLocaleDateString("he-IL")}`].filter(Boolean).join(" · ")}</p>
         </div>
       </div>
       <div className="container detail">
         <div>
-          <div className="detail__media"><CarImage src={listingImage(l, 1600)} alt={name} eager />{!l.imageUrl && <span className="photo-note">תמונה להמחשה</span>}</div>
+          <Gallery images={l.images?.length ? l.images : [listingImage(l, 1600)]} alt={name} illustrative={!l.imageUrl} />
           <div className="spec-table">{specs.map(([k, v]) => <div key={k}><span>{k}</span><strong>{v}</strong></div>)}</div>
           {(l.priceHistory?.length ?? 0) > 1 || l.previousPrice ? (
             <>

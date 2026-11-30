@@ -90,3 +90,8 @@ test("placeholder and monthly prices are dropped; more Hebrew makes map", () => 
   assert.equal(normalizeYad2Ad({ ...LIVE_ROW, manufacturer: { text: "ב מ וו" }, model: { text: "X6" } }, 2026)!.make, "BMW");
   assert.equal(normalizeYad2Ad({ ...LIVE_ROW, manufacturer: { text: "לינק אנד קו" }, model: { text: "02" } }, 2026)!.make, "Lynk & Co");
 });
+
+test("all photos are kept, cover first, no duplicates", () => {
+  const l = normalizeYad2Ad({ ...LIVE_ROW, metaData: { coverImage: "https://img.yad2.co.il/a.jpg", images: ["https://img.yad2.co.il/a.jpg", "https://img.yad2.co.il/b.jpg", "http://bad/c.jpg"] } }, 2026)!;
+  assert.deepEqual(l.images, ["https://img.yad2.co.il/a.jpg", "https://img.yad2.co.il/b.jpg"]);
+});

@@ -26,6 +26,8 @@ export interface Listing {
   region?: Region;
   description?: string;
   imageUrl?: string;
+  /** All photos, cover first. */
+  images?: string[];
   sellerType?: "private" | "dealer";
   postedAt: string; // ISO date
   rawText?: string;

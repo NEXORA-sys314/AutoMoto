@@ -29,10 +29,14 @@ export default function DealCard({ s, highlighted = false }: { s: ScoredListing;
   const name = `${makeHe(l.make)} ${l.model}`;
   const isDemo = !l.imageUrl;
   const mine = l.id.startsWith("mine-");
+  const href = mine ? l.sourceUrl ?? "#" : `/car/${l.id}`;
+  const external = mine ? { target: "_blank", rel: "noreferrer" } : {};
   return (
     <article className="deal-card" style={highlighted ? { borderColor: "var(--orange)", boxShadow: "0 0 0 3px rgba(244,122,53,.18)" } : undefined}>
       <div className="deal-card__media">
-        <CarImage src={listingImage(l)} alt={`${name} ${l.year}`} />
+        <Link href={href} {...external} className="deal-card__link" aria-label={`${name} ${l.year}: ${mine ? "למודעה המקורית" : "לפרטי הרכב"}`} tabIndex={-1}>
+          <CarImage src={listingImage(l)} alt={`${name} ${l.year}`} />
+        </Link>
         <div className="deal-card__tags">
           {s.dealRating === "great" && <span className="tag tag--green">עסקה חמה</span>}
           {highlighted && <span className="tag tag--orange">מומלץ לך</span>}
@@ -47,7 +51,7 @@ export default function DealCard({ s, highlighted = false }: { s: ScoredListing;
       <div className="deal-card__body">
         <div className="deal-card__title">
           <div>
-            <h3>{name}</h3>
+            <h3><Link href={href} {...external} className="deal-card__title-link">{name}</Link></h3>
             <div className="deal-card__meta">{[l.year, l.city, l.id.startsWith("y2-") ? "יד2" : l.id.startsWith("fb-") ? "Marketplace" : null].filter(Boolean).join(" · ")}</div>
           </div>
           <ScoreRing score={s.dealScore} rating={s.dealRating} />

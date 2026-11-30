@@ -10,6 +10,17 @@ import { readPersonal } from "./usePersonal";
 import { readShowDemo, useShowDemo } from "./useShowDemo";
 
 type Sort = "best" | "deal" | "price" | "newest";
+
+const VIEW_KEY = "automoto:finder-view";
+interface SavedView { url: string; prefs: Preferences; sort: Sort; scrollY: number }
+/** The saved view, only if it belongs to the search URL we're on now. */
+function restored(): SavedView | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const v = JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? "null") as SavedView | null;
+    return v && v.url === window.location.search ? v : null;
+  } catch { return null; }
+}
 const FUELS: Fuel[] = ["hybrid", "electric", "plugin_hybrid", "petrol", "diesel"];
 const BODIES: BodyType[] = ["hatchback", "sedan", "crossover", "suv", "wagon", "minivan"];
 const num = (v: string) => { const n = parseInt(v.replace(/[^\d]/g, ""), 10); return Number.isFinite(n) && n > 0 ? n : undefined; };
@@ -32,6 +43,32 @@ export default function Finder({ initialPrefs, initialSort = "best" }: { initial
   const [results, setResults] = useState<ScoredListing[] | null>(null);
   const [total, setTotal] = useState(0);
   const [sort, setSort] = useState<Sort>(initialSort);
+  const pendingScroll = useRef<number | null>(null);
+  const [ready, setReady] = useState(false);
+
+  // Coming back to the same search: restore its filters, sort and scroll position.
+  useEffect(() => {
+    const v = restored();
+    if (v) { setPrefs(v.prefs); setSort(v.sort); pendingScroll.current = v.scrollY; }
+    setReady(true);
+  }, []);
+
+  // Save the view (filters, sort, scroll) so "back" from a car page lands exactly here.
+  // Navigation scrolls the page to the top before this view unmounts, so the
+  // position is frozen the moment the user clicks into a car.
+  const frozen = useRef(false);
+  const saveView = useCallback(() => {
+    try { sessionStorage.setItem(VIEW_KEY, JSON.stringify({ url: window.location.search, prefs, sort, scrollY: window.scrollY })); } catch { /* ignore */ }
+  }, [prefs, sort]);
+  useEffect(() => {
+    if (!ready) return;
+    frozen.current = false;
+    saveView();
+    const onScroll = () => { if (!frozen.current) saveView(); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [ready, saveView]);
+  const freezeView = () => { saveView(); frozen.current = true; };
   const [highlight, setHighlight] = useState<Set<string>>(new Set());
   const [filtersOpen, setFiltersOpen] = useState(false);
   const reqId = useRef(0);
@@ -41,10 +78,23 @@ export default function Finder({ initialPrefs, initialSort = "best" }: { initial
     setResults(null);
     const res = await fetch("/api/listings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ preferences: p, limit: 60, personal: readPersonal(), includeDemo: readShowDemo() }) });
     const data = await res.json();
-    if (id === reqId.current) { setResults(data.results); setTotal(data.total); }
+    if (id === reqId.current) {
+      setResults(data.results); setTotal(data.total);
+      if (pendingScroll.current !== null) {
+        const y = pendingScroll.current; pendingScroll.current = null;
+        // The router may apply its own scroll after ours: retry briefly until it holds.
+        let tries = 0;
+        const tick = () => {
+          window.scrollTo(0, y);
+          if (Math.abs(window.scrollY - y) > 4 && tries++ < 25) setTimeout(tick, 40);
+          else if (tries < 25) setTimeout(() => { if (Math.abs(window.scrollY - y) > 4) window.scrollTo(0, y); }, 250);
+        };
+        requestAnimationFrame(tick);
+      }
+    }
   }, []);
   const [showDemo, setShowDemo] = useShowDemo();
-  useEffect(() => { load(prefs); }, [prefs, load, showDemo]);
+  useEffect(() => { if (ready) load(prefs); }, [prefs, load, showDemo, ready]);
 
   const set = (patch: Partial<Preferences>) => { setPrefs({ ...prefs, ...patch }); setHighlight(new Set()); };
   const toggle = <T extends string>(arr: T[] | undefined, v: T) => { const s = new Set(arr ?? []); s.has(v) ? s.delete(v) : s.add(v); return s.size ? [...s] : undefined; };
@@ -106,7 +156,7 @@ export default function Finder({ initialPrefs, initialSort = "best" }: { initial
         </label>
       </aside>
 
-      <section>
+      <section onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a")) freezeView(); }}>
         <div className="results-bar">
           <div>
             <h2>{results ? `${results.length} רכבים נמצאו` : "מחפש…"}</h2>

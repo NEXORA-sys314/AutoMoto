@@ -139,10 +139,14 @@ function facebookUrl(v: unknown): string | undefined {
   return u && /^https:\/\/(www\.|m\.)?facebook\.com\//.test(u) ? u : undefined;
 }
 
+/** Motorcycles, scooters, ATVs and bicycles: not cars. */
+const TWO_WHEELERS = /אופנוע|קטנוע|טוסטוס|טרקטורון|אופני|motorcycle|motorbike|scooter|\batv\b|quad\b|dirt ?bike|\b(xf|cbr|yzf|ninja|vespa)\s?\d{2,4}\b/i;
+
 export function normalizeFbListing(it: Obj): Listing | null {
   const id = str(pick(it, "id", "listing_id", "listingId", "marketplace_listing_id"));
   if (!id || !/^\d{5,25}$/.test(id)) return null;
   const title = str(pick(it, "marketplace_listing_title", "title", "name", "custom_title")) ?? "";
+  if (TWO_WHEELERS.test(title)) return null;
   const subtitles = (Array.isArray(it.custom_sub_titles_with_rendering_flags) ? it.custom_sub_titles_with_rendering_flags : [])
     .map((s) => str(obj(s)?.subtitle) ?? "").filter(Boolean);
   const parsed = parseVehicleTitle(title);
