@@ -552,7 +552,7 @@ button { cursor: pointer; }
 
 /* Value calculator */
 .calc { display: grid; gap: 24px; }
-.calc__form { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; gap: 10px; align-items: end; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 22px; box-shadow: var(--shadow); }
+.calc__form { display: grid; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 22px; box-shadow: var(--shadow); }
 .calc__go { height: 50px; border-radius: var(--radius-sm); }
 .calc__result { display: grid; gap: 18px; }
 .calc__value { background: var(--navy); color: #fff; border-radius: var(--radius-lg); padding: 26px 28px; display: grid; gap: 4px; }
@@ -562,8 +562,9 @@ button { cursor: pointer; }
 .calc__tips { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; color: var(--ink-2); font-size: 15px; }
 .calc__basis { font-size: 13.5px; color: var(--ink-3); }
 .calc__similar-h { margin: 8px 0 0; font-size: 20px; }
-@media (max-width: 1100px) { .calc__form { grid-template-columns: repeat(3, minmax(0, 1fr)); } .calc__go { grid-column: 1 / -1; } }
-@media (max-width: 640px) { .calc__form { grid-template-columns: 1fr 1fr; padding: 16px; } }
+.calc__row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: end; }
+@media (max-width: 1100px) { .calc__row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .calc__go { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .calc__form { padding: 16px; } .calc__row { grid-template-columns: 1fr 1fr; } }
 
 /* Clear close buttons for the assistant */
 .chat-main__actions { margin-inline-start: auto; display: flex; gap: 8px; align-items: center; }
@@ -641,3 +642,45 @@ button { cursor: pointer; }
 .chat-dock .chat-log { min-height: 0; overscroll-behavior: contain; }
 .finder--chat .finder__results { overflow-anchor: none; }
 @media (min-width: 961px) { .page-head--compact { display: none; } }
+
+/* ---------- Car value: recommended price, meter, market position chart ---------- */
+.calc__result { scroll-margin-top: calc(var(--header-h) + 16px); animation: fadeUp .4s var(--ease) both; }
+.calc__pitch { margin-top: 6px; color: #fff; font-size: 15px; font-weight: 500; }
+.calc__meter { margin-top: 16px; max-width: 520px; }
+.calc__meter-bar { position: relative; height: 10px; border-radius: 999px; background: linear-gradient(to left, #3ccf8e, #f4c542 55%, #f47a35); }
+[dir="rtl"] .calc__meter-bar { background: linear-gradient(to left, #3ccf8e, #f4c542 55%, #f47a35); }
+.calc__meter-bar i { position: absolute; top: 50%; width: 20px; height: 20px; margin-inline-start: -10px; border-radius: 50%; background: #fff; border: 4px solid var(--orange); transform: translateY(-50%); box-shadow: 0 2px 8px rgba(0,0,0,.3); transition: inset-inline-start .6s var(--ease); }
+.calc__meter-labels { display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; color: rgba(255,255,255,.7); }
+.calc__meter-labels span:last-child { text-align: end; }
+.calc__meter-labels b { color: #fff; font-size: 14px; }
+.calc__chart { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 22px; box-shadow: var(--shadow-sm); }
+.calc__chart h3 { margin: 0 0 4px; font-size: 20px; }
+.calc__chart > p { margin: 0 0 14px; color: var(--ink-3); font-size: 14px; }
+.vchart__legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--ink-2); margin-bottom: 8px; }
+.vchart__legend span { display: inline-flex; align-items: center; gap: 6px; }
+.vchart__legend .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.dot--mine { background: var(--orange); box-shadow: 0 0 0 3px rgba(244,122,53,.25); }
+.dot--close { background: #2f6fc0; }
+.dot--far { background: #a9c3e6; }
+.vchart__legend .band { width: 18px; height: 10px; border-radius: 3px; background: rgba(60,207,142,.18); border: 1px dashed #3ccf8e; display: inline-block; }
+.vchart__plot { position: relative; }
+.vchart svg { width: 100%; height: auto; overflow: visible; direction: ltr; }
+.vchart__grid { stroke: var(--line); }
+.vchart__axis { fill: var(--ink-3); font-size: 12px; }
+.vchart__axis-title { fill: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+.vchart__band { fill: rgba(60,207,142,.12); stroke: #3ccf8e; stroke-dasharray: 4 4; stroke-width: 1; }
+.vchart__pt { fill: #a9c3e6; stroke: #fff; stroke-width: 1.5; cursor: pointer; transition: r .15s; }
+.vchart__pt.is-close { fill: #2f6fc0; }
+.vchart__pt.is-hover { stroke: var(--ink); stroke-width: 2; }
+.vchart__mine { animation: mineDrop .7s var(--ease) .15s both; transform-box: fill-box; }
+.vchart__me { fill: var(--orange); stroke: #fff; stroke-width: 3; }
+.vchart__halo { fill: rgba(244,122,53,.22); animation: halo 2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.vchart__drop { stroke: var(--orange); stroke-dasharray: 3 4; stroke-width: 1.5; }
+.vchart__tag { fill: var(--navy); }
+.vchart__tag-text { fill: #fff; font-size: 13px; font-weight: 700; }
+.vchart__tip { position: absolute; transform: translate(-50%, calc(-100% - 14px)); background: var(--navy); color: #fff; border-radius: 10px; padding: 7px 11px; font-size: 13px; display: grid; gap: 2px; white-space: nowrap; pointer-events: none; box-shadow: var(--shadow); }
+.vchart__tip span { color: rgba(255,255,255,.75); }
+@keyframes mineDrop { from { opacity: 0; transform: translateY(-30px); } to { opacity: 1; transform: none; } }
+@keyframes halo { 0% { transform: scale(.7); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .vchart__mine, .vchart__halo, .calc__result { animation: none; } }
+@media (max-width: 640px) { .calc__chart { padding: 14px; } .vchart__tag-text { font-size: 15px; } }

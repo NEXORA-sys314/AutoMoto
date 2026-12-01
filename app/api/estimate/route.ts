@@ -11,6 +11,12 @@ const Input = z.object({
   year: z.number().int().min(1985).max(new Date().getFullYear() + 1),
   km: z.number().min(0).max(1_500_000).optional(),
   hand: z.number().int().min(1).max(15).optional(),
+  color: z.string().max(30).optional(),
+  ownership: z.enum(["private", "leasing", "company", "rental"]).optional(),
+  accidents: z.enum(["none", "minor", "major"]).optional(),
+  condition: z.enum(["excellent", "good", "fair"]).optional(),
+  gearbox: z.enum(["automatic", "manual"]).optional(),
+  fuel: z.enum(["petrol", "diesel", "hybrid", "plugin_hybrid", "electric"]).optional(),
 });
 
 /** POST { make, model, year, km?, hand? } -> estimated market value of the user's car. */

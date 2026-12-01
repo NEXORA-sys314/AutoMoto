@@ -106,6 +106,23 @@ test("car valuation: comparables adjusted to year, mileage and hand", async () =
   const older = valueCar({ make: "Toyota", model: "Corolla", year: 2020, km: 60000, hand: 3 }, pool, NOW)!;
   assert.ok(older.estimate < v.estimate, "a later hand is worth less");
   assert.equal(valueCar({ make: "Nope", model: "X", year: 2020 }, pool, NOW), null);
+  // Recommended listing price: attractive round number, at or under the fair value.
+  assert.ok(v.recommended <= v.estimate && v.recommended >= v.low, `recommended ${v.recommended}`);
+  assert.equal(v.recommended % 1000, 900);
+  assert.equal(v.points.length, 5);
+  // Extra details move the price.
+  const leasing = valueCar({ make: "Toyota", model: "Corolla", year: 2020, km: 60000, hand: 1, ownership: "leasing", accidents: "minor" }, pool, NOW)!;
+  assert.ok(leasing.estimate < v.estimate * 0.92, "leasing + accident is worth clearly less");
+  assert.deepEqual(leasing.adjustments.map((a) => a.pct), [-6, -5]);
+  const white = valueCar({ make: "Toyota", model: "Corolla", year: 2020, km: 60000, hand: 1, color: "לבן" }, pool, NOW)!;
+  assert.equal(white.estimate, v.estimate);
+});
+
+test("attractive asking price sits just under a round thousand", async () => {
+  const { attractivePrice } = await import("./valuation");
+  assert.equal(attractivePrice(88400), 87900);
+  assert.equal(attractivePrice(120000), 119900);
+  assert.equal(attractivePrice(7340), 7300);
 });
 
 test("second-hand cars rank above comparable first-hand cars, unless first hand is asked for", () => {
