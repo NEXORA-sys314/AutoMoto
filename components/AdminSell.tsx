@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Listing } from "@/lib/types";
 import type { RegistryCar } from "@/lib/registry";
 import { ils, kmFmt, makeHe } from "@/lib/i18n";
+import { AdminTabs } from "./AdminDealers";
 
 interface Req {
   id: string; created_at: string; status: string; plate: string; car: Listing; photos: string[]; license_doc: string;
@@ -51,6 +52,7 @@ export default function AdminSell() {
   }
   return (
     <div className="container admin">
+      <AdminTabs active="sell" />
       <div className="admin__bar">
         <h1>מודעות מוכרים</h1>
         <div className="chip-set">

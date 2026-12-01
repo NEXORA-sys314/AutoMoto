@@ -8,6 +8,7 @@ import Gallery from "@/components/Gallery";
 import BackButton from "@/components/BackButton";
 import DealCard from "@/components/DealCard";
 import CarActions from "@/components/CarActions";
+import DealerCarButton from "@/components/dealer/DealerCarButton";
 import { getPool } from "@/lib/pool";
 import { rankListings, scoreListing } from "@/lib/scoring";
 import { listingImage } from "@/lib/images";
@@ -123,6 +124,7 @@ export default async function CarPage({ params }: P) {
             {s.warnings.map((w) => <li key={w}><span className="warn">!</span>{w}</li>)}
           </ul>
           <CarActions id={l.id} name={name} url={l.sourceUrl} contact={l.contact} via={l.id.startsWith("y2-") ? "יד2" : l.id.startsWith("fb-") ? "Marketplace" : l.id.startsWith("fz-") ? "freesbe" : l.id.startsWith("cw-") ? "carwiz" : undefined} />
+          <DealerCarButton id={l.id} />
         </aside>
       </div>
       {similar.length > 0 && (

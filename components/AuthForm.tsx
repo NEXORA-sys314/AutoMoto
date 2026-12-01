@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { supabase, type Role } from "@/lib/supabaseBrowser";
 import { Check } from "./Icons";
+import { validBusinessId, validPhoneNumber } from "@/lib/ids";
 
 type Mode = "login" | "register" | "reset";
 
@@ -18,11 +19,11 @@ const ERR: [RegExp, string][] = [
 ];
 const heErr = (m: string) => ERR.find(([r]) => r.test(m))?.[1] ?? "משהו השתבש. נסו שוב.";
 
-export default function AuthForm({ initial }: { initial: Mode }) {
+export default function AuthForm({ initial, initialRole, next }: { initial: Mode; initialRole?: Role; next?: string }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(initial);
-  const [role, setRole] = useState<Role | null>(null);
-  const [f, setF] = useState({ name: "", business: "", phone: "", city: "", email: "", password: "", terms: false });
+  const [role, setRole] = useState<Role | null>(initialRole ?? null);
+  const [f, setF] = useState({ name: "", business: "", businessId: "", phone: "", city: "", email: "", password: "", terms: false });
   const [state, setState] = useState<{ kind: "idle" | "busy" | "err" | "sent"; msg?: string }>({ kind: "idle" });
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
   const sb = supabase();
@@ -33,9 +34,9 @@ export default function AuthForm({ initial }: { initial: Mode }) {
     setState({ kind: "busy" });
     const redirect = `${window.location.origin}/account`;
     if (mode === "login") {
-      const { error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password });
+      const { data, error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password });
       if (error) return setState({ kind: "err", msg: heErr(error.message) });
-      router.push("/account");
+      router.push(next ?? (data.user?.user_metadata?.role === "dealer" ? "/dealer" : "/account"));
       return;
     }
     if (mode === "reset") {
@@ -44,6 +45,8 @@ export default function AuthForm({ initial }: { initial: Mode }) {
       return setState({ kind: "sent", msg: "שלחנו קישור לאיפוס סיסמה לאימייל שלכם." });
     }
     if (f.password.length < 8) return setState({ kind: "err", msg: "הסיסמה צריכה להכיל לפחות 8 תווים" });
+    if (role === "dealer" && !validBusinessId(f.businessId)) return setState({ kind: "err", msg: "מספר העוסק / ח.פ. לא תקין (9 ספרות)" });
+    if (role === "dealer" && !validPhoneNumber(f.phone)) return setState({ kind: "err", msg: "מספר הטלפון לא תקין" });
     const { data, error } = await sb.auth.signUp({
       email: f.email.trim(), password: f.password,
       options: {
@@ -52,11 +55,18 @@ export default function AuthForm({ initial }: { initial: Mode }) {
       },
     });
     if (error) return setState({ kind: "err", msg: heErr(error.message) });
-    if (data.session) { router.push("/account"); return; }
     // No email confirmation for now: accounts are confirmed on creation, so log straight in.
-    const login = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password });
-    if (!login.error) { router.push("/account"); return; }
-    setState({ kind: "err", msg: heErr(login.error.message) });
+    if (!data.session) {
+      const login = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password });
+      if (login.error) return setState({ kind: "err", msg: heErr(login.error.message) });
+    }
+    if (role === "dealer") {
+      // Dealer verification request: the database sets the status (pending) and the owner approves it.
+      await sb.rpc("automoto_dealer_apply", { p_business_name: f.business, p_business_id: f.businessId, p_contact_name: f.name, p_phone: f.phone, p_city: f.city });
+      router.push("/dealer");
+      return;
+    }
+    router.push(next ?? "/account");
   }
 
   if (state.kind === "sent") {
@@ -85,8 +95,7 @@ export default function AuthForm({ initial }: { initial: Mode }) {
           <button type="button" className="role-card" onClick={() => setRole("dealer")}>
             <span className="role-card__ic" aria-hidden>🏢</span>
             <strong>אני סוחר/ת רכב</strong>
-            <span>חשבון עסקי למגרשים וסוחרים. כלי הסוחרים יושקו בקרוב, ואפשר כבר לפתוח חשבון ולשריין מקום.</span>
-            <em className="role-card__soon">בקרוב</em>
+            <span>חשבון עסקי למגרשים וסוחרים: ציד רכבים מתחת למחיר השוק ומחשבון שאומר כמה מקסימום לשלם. החשבון נפתח אחרי אימות העסק.</span>
           </button>
         </div>
         <p className="auth-switch">כבר יש לכם חשבון? <button className="textlink" onClick={() => setMode("login")}>התחברות</button></p>
@@ -99,12 +108,15 @@ export default function AuthForm({ initial }: { initial: Mode }) {
       <h1>{mode === "login" ? "ברוכים השבים" : mode === "reset" ? "איפוס סיסמה" : role === "dealer" ? "חשבון סוחר" : "חשבון קונה"}</h1>
       {mode === "register" && (
         <p className="auth-sub">
-          {role === "dealer" ? "כלי הסוחרים (פרסום מלאי, לידים וסטטיסטיקות) יושקו בקרוב. נעדכן אתכם במייל ברגע שהם מוכנים." : "חינם. שומרים רכבים, מקבלים התראות על עסקאות ומפרסמים רכב למכירה."}
+          {role === "dealer" ? "אחרי ההרשמה נאמת את מספר העוסק (בדרך כלל עד יום עסקים) והכלים ייפתחו." : "חינם. שומרים רכבים, מקבלים התראות על עסקאות ומפרסמים רכב למכירה."}
           {" "}<button type="button" className="textlink" onClick={() => setRole(null)}>החלפת סוג חשבון</button>
         </p>
       )}
       {mode === "register" && role === "dealer" && (
-        <label className="field"><span>שם העסק / המגרש *</span><input required value={f.business} onChange={(e) => set({ business: e.target.value })} autoComplete="organization" /></label>
+        <div className="field-pair">
+          <label className="field"><span>שם העסק / המגרש *</span><input required value={f.business} onChange={(e) => set({ business: e.target.value })} autoComplete="organization" /></label>
+          <label className="field"><span>מספר עוסק / ח.פ. *</span><input required inputMode="numeric" dir="ltr" value={f.businessId} onChange={(e) => set({ businessId: e.target.value })} placeholder="9 ספרות" /></label>
+        </div>
       )}
       {mode === "register" && (
         <label className="field"><span>{role === "dealer" ? "שם איש הקשר *" : "שם מלא *"}</span><input required value={f.name} onChange={(e) => set({ name: e.target.value })} autoComplete="name" /></label>

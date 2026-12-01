@@ -53,9 +53,10 @@ function View() {
       </div>
       {reset && <NewPassword />}
       {dealer ? (
-        <div className="account-box account-box--soon">
-          <h2>כלי הסוחרים בדרך</h2>
-          <p>החשבון שלכם פתוח. בקרוב תוכלו לפרסם את כל המלאי של המגרש, לקבל פניות מקונים ולראות סטטיסטיקות. נעדכן אתכם במייל ברגע שזה מוכן.</p>
+        <div className="account-grid">
+          <Link href="/dealer" className="account-tile"><strong>🎯</strong><span>ציד עסקאות</span></Link>
+          <Link href="/dealer/calculator" className="account-tile"><strong>🧮</strong><span>מחשבון עסקה</span></Link>
+          <Link href="/market" className="account-tile"><strong>📈</strong><span>מה קורה בשוק</span></Link>
         </div>
       ) : (
         <div className="account-grid">

@@ -9,6 +9,7 @@ const LINKS: { href: string; label: string; badge?: string }[] = [
   { href: "/search?chat=1", label: "העוזר החכם", badge: "AI" },
   { href: "/market", label: "שווי רכב" },
   { href: "/sell", label: "מכירת רכב" },
+  { href: "/dealer", label: "לסוחרים", badge: "חדש" },
 ];
 
 export function Brand() {
