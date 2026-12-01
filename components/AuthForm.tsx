@@ -9,9 +9,10 @@ type Mode = "login" | "register" | "reset";
 
 const ERR: [RegExp, string][] = [
   [/invalid login credentials/i, "האימייל או הסיסמה לא נכונים"],
-  [/email not confirmed/i, "צריך לאשר את כתובת האימייל. בדקו את תיבת הדואר (וגם את הספאם)."],
+  [/email not confirmed/i, "החשבון עוד לא הופעל. נסו שוב בעוד רגע."],
   [/already registered|already been registered/i, "כבר יש חשבון עם האימייל הזה. נסו להתחבר."],
   [/password should be at least/i, "הסיסמה צריכה להכיל לפחות 8 תווים"],
+  [/email rate limit/i, "המערכת עמוסה כרגע. נסו שוב בעוד כמה דקות."],
   [/rate limit|too many/i, "יותר מדי ניסיונות. נסו שוב בעוד כמה דקות."],
   [/invalid email|unable to validate email/i, "כתובת האימייל לא תקינה"],
 ];
@@ -52,7 +53,10 @@ export default function AuthForm({ initial }: { initial: Mode }) {
     });
     if (error) return setState({ kind: "err", msg: heErr(error.message) });
     if (data.session) { router.push("/account"); return; }
-    setState({ kind: "sent", msg: `שלחנו מייל אישור ל־${f.email.trim()}. לחצו על הקישור במייל כדי להפעיל את החשבון.` });
+    // No email confirmation for now: accounts are confirmed on creation, so log straight in.
+    const login = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password });
+    if (!login.error) { router.push("/account"); return; }
+    setState({ kind: "err", msg: heErr(login.error.message) });
   }
 
   if (state.kind === "sent") {
