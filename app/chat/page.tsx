@@ -1,15 +1,7 @@
-import type { Metadata } from "next";
-import Header from "@/components/Header";
-import ChatPage from "@/components/ChatPage";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "העוזר החכם — AutoMoto" };
-
+/** The assistant now lives docked beside the results on the search page. */
 export default async function Page({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
-  return (
-    <>
-      <Header solid />
-      <ChatPage q={q?.slice(0, 500)} />
-    </>
-  );
+  redirect(q ? `/search?chat=1&q=${encodeURIComponent(q.slice(0, 500))}` : "/search?chat=1");
 }

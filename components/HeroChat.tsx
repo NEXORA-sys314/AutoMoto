@@ -5,11 +5,11 @@ import { Logo, Send } from "./Icons";
 
 const CHIPS = ["משפחתי עד 120 אלף", "חשמלי ראשון", "רכב לעיר עד 60 אלף", "SUV אמין ל־5"];
 
-/** Hero chat entry: the user's first message opens the full-page assistant. */
+/** Hero chat entry: the first message opens the search page with the assistant docked beside the results. */
 export default function HeroChat() {
   const router = useRouter();
   const [text, setText] = useState("");
-  const go = (t: string) => { if (t.trim()) router.push(`/chat?q=${encodeURIComponent(t.trim())}`); };
+  const go = (t: string) => { if (t.trim()) router.push(`/search?chat=1&q=${encodeURIComponent(t.trim())}`); };
   return (
     <div className="hero-chat">
       <div className="hero-chat__head">

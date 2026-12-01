@@ -46,31 +46,42 @@ export default function ChatView({ turns, busy, onSend, intro, large = false }: 
   turns: Turn[]; busy: boolean; onSend: (t: string) => void; intro?: React.ReactNode; large?: boolean;
 }) {
   const [draft, setDraft] = useState("");
-  const end = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [turns, busy]);
-  useEffect(() => { input.current?.focus(); }, []);
+  // Scroll only the conversation itself, never the page behind it.
+  useEffect(() => { const el = log.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }, [turns, busy]);
+  useEffect(() => { input.current?.focus({ preventScroll: true }); }, []);
   const send = (t: string) => { if (!t.trim() || busy) return; onSend(t); setDraft(""); };
 
   return (
     <>
-      <div className={`chat-log ${large ? "chat-log--large" : ""}`} aria-live="polite">
+      <div ref={log} className={`chat-log ${large ? "chat-log--large" : ""}`} aria-live="polite">
         {turns.length === 0 && (
           <div className="starters">
             {intro ?? <p>היי! אני עוזר לכם למצוא את הרכב הנכון במחיר הנכון. ספרו לי מה אתם מחפשים, או התחילו מכאן:</p>}
             {STARTERS.map((s) => <button key={s} onClick={() => send(s)}>{s}</button>)}
           </div>
         )}
-        {turns.map((t, i) => (
-          <div key={i} className={`turn turn--${t.role}`}>
-            <div className={`msg msg--${t.role}`} dir="auto" dangerouslySetInnerHTML={{ __html: render(t.text) }} />
-            {t.listings && t.listings.length > 0 && (
-              <div className="mini-cars">{t.listings.map((s) => <MiniCard key={s.listing.id} s={s} />)}</div>
-            )}
-          </div>
-        ))}
-        {busy && <div className="msg msg--assistant typing" aria-label="העוזר מקליד"><span /><span /><span /></div>}
-        <div ref={end} />
+        {turns.map((t, i) => {
+          if (t.role === "divider") {
+            return <div key={i} className={`chat-divider chat-divider--${t.kind ?? "change"}`} role="separator"><span>{t.text}</span></div>;
+          }
+          const working = t.role === "assistant" && t.streaming;
+          return (
+            <div key={i} className={`turn turn--${t.role}`}>
+              {working && !!t.steps?.length && (
+                <ol className="chat-steps" aria-label="התקדמות">
+                  {t.steps.map((st, j) => <li key={j} className={j === t.steps!.length - 1 && !t.text ? "is-active" : "is-done"}>{st}</li>)}
+                </ol>
+              )}
+              {working && !t.text && !t.steps?.length && <div className="msg msg--assistant typing" aria-label="העוזר חושב"><span /><span /><span /></div>}
+              {t.text && <div className={`msg msg--${t.role} ${working ? "is-streaming" : ""}`} dir="auto" dangerouslySetInnerHTML={{ __html: render(t.text) }} />}
+              {t.listings && t.listings.length > 0 && (
+                <div className="mini-cars">{t.listings.map((s, j) => <div key={s.listing.id} className="mini-car-wrap" style={{ animationDelay: `${j * 180}ms` }}><MiniCard s={s} /></div>)}</div>
+              )}
+            </div>
+          );
+        })}
       </div>
       <form className="chat-input" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
         <input ref={input} dir="auto" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="כתבו מה אתם מחפשים…" aria-label="הודעה לעוזר" maxLength={1000} />

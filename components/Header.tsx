@@ -5,7 +5,7 @@ import { Logo, Menu, X } from "./Icons";
 
 const LINKS: { href: string; label: string; badge?: string }[] = [
   { href: "/search", label: "מציאת רכב" },
-  { href: "/chat", label: "העוזר החכם", badge: "AI" },
+  { href: "/search?chat=1", label: "העוזר החכם", badge: "AI" },
   { href: "/market", label: "שווי רכב" },
   { href: "/import", label: "ייבוא מודעות" },
   { href: "/sell", label: "מכירת רכב" },

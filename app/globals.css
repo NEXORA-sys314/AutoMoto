@@ -575,3 +575,69 @@ button { cursor: pointer; }
 .chat-panel__expand { margin-inline-start: auto; }
 .chat-panel__expand, .chat-close { white-space: nowrap; }
 @media (max-width: 640px) { .chat-panel__expand { display: none; } .chat-panel__expand + .chat-close, .chat-close--dark { margin-inline-start: auto; } }
+
+/* ---------- Chat: dividers, live progress, streaming ---------- */
+.chat-divider { display: flex; align-items: center; gap: 10px; margin: 6px 0; color: var(--ink-3); font-size: .78rem; font-weight: 600; animation: fadeUp .35s var(--ease) both; }
+.chat-divider::before, .chat-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.chat-divider span { padding: 3px 10px; border-radius: 999px; background: #F4F5F7; border: 1px solid var(--line); max-width: 80%; text-align: center; }
+.chat-divider--change span { color: var(--orange-ink, #b4521c); border-color: #f8c9a8; background: #fff4ec; }
+.chat-steps { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 4px; align-self: flex-end; font-size: .82rem; color: var(--ink-3); }
+.chat-steps li { display: flex; align-items: center; gap: 7px; animation: fadeUp .3s var(--ease) both; }
+.chat-steps li::before { content: ""; width: 14px; height: 14px; flex: none; border-radius: 50%; }
+.chat-steps li.is-done::before { background: #e3f4ea url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%231f8a4c' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center/12px no-repeat; }
+.chat-steps li.is-active { color: var(--ink); font-weight: 600; }
+.chat-steps li.is-active::before { border: 2px solid var(--line); border-top-color: var(--orange); animation: spin .8s linear infinite; }
+.msg.is-streaming::after { content: ""; display: inline-block; width: 2px; height: 1em; margin-inline-start: 2px; vertical-align: -2px; background: var(--orange); animation: caret 1s steps(2) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+.mini-car-wrap { animation: fadeUp .45s var(--ease) both; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .chat-divider, .chat-steps li, .mini-car-wrap { animation: none; } }
+
+/* ---------- Search page with the assistant docked (chat on the left, cars on the right) ---------- */
+.page-head--compact { padding-block: 14px 10px; }
+.page-head--compact p { display: none; }
+.page-head--compact h1 { font-size: 24px; margin: 0; }
+.container.finder--chat { width: min(1680px, 100% - 32px); grid-template-columns: minmax(0, 1fr) clamp(320px, 28vw, 440px); gap: 24px; padding-block: 16px 40px; }
+.finder--chat .results-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+.results-bar--compact { position: sticky; top: var(--header-h); z-index: 5; background: var(--bg-soft, #F4F5F7); padding: 10px 0; margin-bottom: 12px; flex-wrap: nowrap; }
+.results-bar--compact h2 { font-size: 18px; }
+.results-bar__title { min-width: 0; }
+.results-bar__summary { margin: 2px 0 0; font-size: 13px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.results-bar__tools { display: flex; gap: 8px; align-items: center; flex: none; }
+.results-bar--compact .field select { height: 38px; min-width: 150px; }
+.results-bar__tools .is-on { border-color: var(--orange); color: var(--orange-ink); }
+.filters-card--inline { position: static; max-height: none; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); margin-bottom: 16px; animation: fadeUp .25s var(--ease) both; }
+.filters-card--inline h3 { grid-column: 1 / -1; }
+.chat-dock { position: sticky; top: calc(var(--header-h) + 16px); height: calc(100dvh - var(--header-h) - 32px); display: flex; flex-direction: column; background: #fff; border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); overflow: hidden; animation: dockIn .35s var(--ease) both; }
+.chat-dock__head { padding: 12px 14px; }
+.chat-dock__head > div:nth-child(2) { min-width: 0; flex: 1; }
+.chat-dock__actions { display: flex; gap: 6px; }
+.chat-dock__actions .chat-close { padding: 6px 10px; font-size: 13px; }
+.chat-dock .chat-log .msg { max-width: 92%; }
+.chat-dock .mini-cars { width: 100%; }
+.chat-dock__show { display: none; }
+@keyframes dockIn { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+
+/* Assistant recommendations: pinned first, light orange, with a gentle pop. */
+.deal-card--rec { background: #fff6ef; border-color: #f6b48a; box-shadow: 0 0 0 3px rgba(244,122,53,.14); animation: recPop .5s var(--ease) both; }
+.deal-card--rec .deal-card__body { background: transparent; }
+@keyframes recPop { 0% { opacity: 0; transform: translateY(-14px) scale(.97); } 60% { opacity: 1; transform: translateY(2px) scale(1.01); } 100% { transform: none; } }
+.related { margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--line); }
+.related h3 { margin: 0 0 4px; font-size: 19px; }
+.related > p { margin: 0 0 16px; color: var(--ink-3); font-size: 14px; }
+
+@media (max-width: 960px) {
+  .container.finder--chat { grid-template-columns: 1fr; }
+  /* Phone/tablet: the assistant takes the whole screen; a button switches to the cars. */
+  .chat-dock { position: fixed; inset: 0; z-index: 70; height: 100dvh; border-radius: 0; top: 0; animation: rise .3s var(--ease) both; }
+  .finder--list .chat-dock { display: none; }
+  .chat-dock__show { display: block; margin: 0 12px 12px; }
+  .chat-dock__close-label { display: none; }
+  .results-bar--compact { flex-wrap: wrap; }
+}
+@media (min-width: 961px) { .chat-fab--return { display: none; } }
+@media (prefers-reduced-motion: reduce) { .deal-card--rec, .chat-dock { animation: none; } }
+.chat-dock .chat-log { min-height: 0; overscroll-behavior: contain; }
+.finder--chat .finder__results { overflow-anchor: none; }
+@media (min-width: 961px) { .page-head--compact { display: none; } }

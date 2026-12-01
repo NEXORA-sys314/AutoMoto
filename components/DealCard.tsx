@@ -7,7 +7,7 @@ import CarImage from "./CarImage";
 import { Heart } from "./Icons";
 import { useFavorites } from "./useFavorites";
 
-export default function DealCard({ s, highlighted = false }: { s: ScoredListing; highlighted?: boolean }) {
+export default function DealCard({ s, highlighted = false, delay }: { s: ScoredListing; highlighted?: boolean; delay?: number }) {
   const { favs, toggle } = useFavorites();
   const l = s.listing;
   const saved = favs.has(l.id);
@@ -18,7 +18,7 @@ export default function DealCard({ s, highlighted = false }: { s: ScoredListing;
   const href = mine ? l.sourceUrl ?? "#" : `/car/${l.id}`;
   const external = mine ? { target: "_blank", rel: "noreferrer" } : {};
   return (
-    <article className="deal-card" style={highlighted ? { borderColor: "var(--orange)", boxShadow: "0 0 0 3px rgba(244,122,53,.18)" } : undefined}>
+    <article className={`deal-card ${highlighted ? "deal-card--rec" : ""}`} style={highlighted && delay ? { animationDelay: `${delay}ms` } : undefined}>
       <div className="deal-card__media">
         <Link href={href} {...external} className="deal-card__link" aria-label={`${name} ${l.year}: ${mine ? "למודעה המקורית" : "לפרטי הרכב"}`} tabIndex={-1}>
           <CarImage src={listingImage(l)} alt={`${name} ${l.year}`} />

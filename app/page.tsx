@@ -36,7 +36,7 @@ export default async function Home() {
             <p className="hero__lead">אנחנו סורקים מודעות מיד2, Marketplace וקבוצות וואטסאפ ומשווים כל מחיר לשווי השוק האמיתי. פשוט ספרו לעוזר החכם מה אתם צריכים, והוא ימצא לכם את העסקה.</p>
             <div className="hero__ctas">
               <Link href="/search" className="btn btn--primary btn--lg">מצאתי את הרכב שלי</Link>
-              <Link href="/chat" className="btn btn--ghost-light btn--lg"><Chat /> דברו עם העוזר החכם</Link>
+              <Link href="/search?chat=1" className="btn btn--ghost-light btn--lg"><Chat /> דברו עם העוזר החכם</Link>
             </div>
             <div className="hero__trust">
               <div><strong className="num">{ins.totalListings.toLocaleString("he-IL")}</strong><span>מודעות פעילות</span></div>

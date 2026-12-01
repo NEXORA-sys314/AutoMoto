@@ -54,9 +54,15 @@ export function scoreListing(l: Listing, p: Preferences, pool: Listing[], now = 
   else if (kmPerYear < 12000) { match += 6; reasons.push(`קילומטראז' נמוך (${Math.round(kmPerYear / 1000)} אלף ק"מ בשנה)`); }
   else if (kmPerYear > 22000) { match -= 8; warnings.push(`קילומטראז' גבוה (${Math.round(kmPerYear / 1000)} אלף ק"מ בשנה)`); }
 
-  const hand = l.hand ?? 1;
-  if (hand === 1) { match += 5; reasons.push("יד ראשונה"); }
-  else if (hand >= 3) { match -= 6; warnings.push(`יד ${hand} — בקשו היסטוריית טיפולים מלאה`); }
+  // The site focuses on second-hand cars: first-hand cars rank lower unless
+  // the buyer asked for first hand (maxHand 1).
+  const hand = l.hand;
+  const wantsFirstHand = p.maxHand === 1;
+  if (hand === 1) {
+    if (wantsFirstHand) { match += 5; reasons.push("יד ראשונה"); }
+    else match -= 15;
+  } else if (hand === 2) { match += 3; }
+  else if (hand && hand >= 3) { match -= 6; warnings.push(`יד ${hand} — בקשו היסטוריית טיפולים מלאה`); }
 
   if (p.minYear && l.year >= p.minYear + 2) match += 4;
   if (p.maxKm && l.km > 0 && l.km <= p.maxKm * 0.7) match += 4;

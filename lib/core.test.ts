@@ -107,3 +107,12 @@ test("car valuation: comparables adjusted to year, mileage and hand", async () =
   assert.ok(older.estimate < v.estimate, "a later hand is worth less");
   assert.equal(valueCar({ make: "Nope", model: "X", year: 2020 }, pool, NOW), null);
 });
+
+test("second-hand cars rank above comparable first-hand cars, unless first hand is asked for", () => {
+  const car = (id: string, hand: number): Listing => ({ id, source: "yad2", title: "", make: "Toyota", model: "Corolla", year: 2020, price: 85000, km: 80000, hand, postedAt: NOW.toISOString() });
+  const pool = [car("y2-a", 1), car("y2-b", 2), car("y2-c", 2), car("y2-d", 1)];
+  const ranked = rankListings(pool, {}, 4, NOW).map((s) => s.listing.hand);
+  assert.deepEqual(ranked, [2, 2, 1, 1]);
+  const firstHand = rankListings(pool, { maxHand: 1 }, 4, NOW).map((s) => s.listing.hand);
+  assert.deepEqual(firstHand, [1, 1]);
+});

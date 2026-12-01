@@ -43,13 +43,14 @@ How to work:
 - As soon as you know anything useful, call set_preferences with the complete current preferences, then search_listings. Prefer showing a few options early over a long interview.
 - Recommend 2-4 specific listings by id, and say why each fits: price vs. estimated market, mileage, hand, reliability, running costs. Mention red flags honestly.
 - Use get_listing for a closer look and negotiation advice; use compare_listings when the buyer is choosing between cars.
-- Prices are in ILS (₪). "Yad" = number of previous owners. Reply in the buyer's language (default Hebrew). Keep replies short and scannable.
+- The site focuses on second-hand cars: prefer cars with 2 or more previous owners. Only when the buyer asks for a first-hand car (\"יד ראשונה\"), set maxHand to 1.\n- Prices are in ILS (₪). "Yad" = number of previous owners. Reply in the buyer's language (default Hebrew). Keep replies short and scannable.
 - Listings whose id starts with "y2-" are live Yad2 ads and "fb-" are live Facebook Marketplace ads, "fz-" are cars sold by the Freesbe dealer chain, "cw-" are dealer cars listed on Carwiz; to contact the seller, the buyer opens the ad link. Never ask for or reveal seller personal details.
 - Listings whose id starts with "mine-" were imported by the buyer from their own browsing (e.g. Yad2); treat them like any other listing.
 - Only talk about listings returned by your tools. Never invent listings, prices or ids.`;
 
 const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
+    eager_input_streaming: true,
     name: "set_preferences",
     description:
       "Replace the buyer's saved search preferences with the full, updated set. Include everything still relevant from earlier in the conversation. The app's filter panel mirrors this.",
@@ -73,6 +74,7 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
     },
   },
   {
+    eager_input_streaming: true,
     name: "search_listings",
     description:
       "Search all aggregated listings using the saved preferences. Returns the best matches ranked by fit and deal quality, each with an estimated market price.",
@@ -82,11 +84,13 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
     },
   },
   {
+    eager_input_streaming: true,
     name: "get_listing",
     description: "Full details for one listing: specs, seller, original text, market estimate, red flags.",
     input_schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
   },
   {
+    eager_input_streaming: true,
     name: "compare_listings",
     description: "Side-by-side comparison of 2-5 listings by id.",
     input_schema: {
@@ -146,9 +150,30 @@ function runTool(name: string, input: unknown, ctx: { prefs: Preferences; shown:
 
 const sharedPool = (includeDemo: boolean) => getPool({ includeDemo });
 
-export async function chat(history: ChatTurn[], prefs: Preferences, personal: Listing[] = [], includeDemo = true): Promise<ChatResult> {
+/** Live updates sent to the browser while the assistant works. */
+export type ChatEvent =
+  | { t: "status"; text: string }
+  | { t: "text"; delta: string }
+  | { t: "reset" }                       // discard streamed text (it was a preamble before a tool call)
+  | { t: "prefs"; preferences: Preferences }
+  | { t: "done"; result: ChatResult };
+
+const noop = () => {};
+
+function statusFor(tool: string, input: unknown, ctx: { prefs: Preferences; pool: Listing[] }): string {
+  switch (tool) {
+    case "set_preferences": { const d = describePrefs((input ?? {}) as Preferences); return d ? `מעדכן את החיפוש: ${d}` : "מעדכן את החיפוש…"; }
+    case "search_listings": return `מחפש בין ${ctx.pool.length.toLocaleString("he-IL")} רכבים…`;
+    case "get_listing": return "בודק את הרכב לעומק…";
+    case "compare_listings": return "משווה בין הרכבים…";
+    default: return "עובד על זה…";
+  }
+}
+
+export async function chat(history: ChatTurn[], prefs: Preferences, personal: Listing[] = [], includeDemo = true, emit: (e: ChatEvent) => void = noop): Promise<ChatResult> {
   const claude = getClaude();
-  if (!claude) return fallbackChat(history, prefs, personal, includeDemo);
+  if (!claude) return fallbackChat(history, prefs, personal, includeDemo, emit);
+  emit({ t: "status", text: "קורא את הבקשה…" });
   const shared = await sharedPool(includeDemo);
 
   const ctx = { prefs, shown: new Map<string, ScoredListing>(), pool: [...shared, ...personal] };
@@ -158,8 +183,9 @@ export async function chat(history: ChatTurn[], prefs: Preferences, personal: Li
   messages.push({ role: "system", content: `Current saved preferences: ${JSON.stringify(prefs)}` });
 
   let reply = "";
+  let jsonRetries = 0;
   for (let i = 0; i < 8; i++) {
-    const response = await claude.beta.messages.create({
+    const stream = claude.beta.messages.stream({
       model: MODEL,
       max_tokens: 16000,
       ...(supportsFallbacks(MODEL) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
@@ -168,20 +194,43 @@ export async function chat(history: ChatTurn[], prefs: Preferences, personal: Li
       tools: TOOLS,
       messages,
     });
+    let streamed = "";
+    stream.on("text", (delta) => { streamed += delta; emit({ t: "text", delta }); });
+
+    let response: Anthropic.Beta.BetaMessage;
+    try {
+      response = await stream.finalMessage();
+      jsonRetries = 0;
+    } catch (e) {
+      // A tool input that streamed as invalid JSON (or a dropped connection): retry the turn once or twice.
+      if (e instanceof Anthropic.APIError || jsonRetries++ >= 2) throw e;
+      if (streamed) emit({ t: "reset" });
+      i--;
+      continue;
+    }
 
     if (response.stop_reason === "refusal") {
+      if (streamed) emit({ t: "reset" });
       reply = "מצטער, לא אוכל לעזור בזה. אשמח לעזור למצוא ולהשוות רכבים.";
+      emit({ t: "text", delta: reply });
       break;
     }
     const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
     const toolUses = response.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
-    if (text) reply = text;
-    if (response.stop_reason !== "tool_use" || toolUses.length === 0) break;
+    // A tool input cut off at max_tokens can parse as a partial object: never run it.
+    if (response.stop_reason === "max_tokens" && toolUses.length) throw new Error("tool input truncated");
+    if (response.stop_reason !== "tool_use" || toolUses.length === 0) { reply = text; break; }
 
+    // Text written before tool calls is a preamble: show it as a status, not the answer.
+    if (streamed) { emit({ t: "reset" }); emit({ t: "status", text: streamed.trim().slice(0, 120) }); }
     messages.push({ role: "assistant", content: response.content });
     const results: Anthropic.Beta.BetaToolResultBlockParam[] = toolUses.map((tu) => {
+      emit({ t: "status", text: statusFor(tu.name, tu.input, ctx) });
       try {
-        return { type: "tool_result", tool_use_id: tu.id, content: runTool(tu.name, tu.input, ctx) };
+        const content = runTool(tu.name, tu.input, ctx);
+        if (tu.name === "set_preferences") emit({ t: "prefs", preferences: ctx.prefs });
+        if (tu.name === "search_listings") emit({ t: "status", text: ctx.shown.size ? `נמצאו ${ctx.shown.size} התאמות מובילות, בודק מה הכי משתלם…` : "לא נמצאו התאמות, מרחיב את החיפוש…" });
+        return { type: "tool_result", tool_use_id: tu.id, content };
       } catch (e) {
         return { type: "tool_result", tool_use_id: tu.id, is_error: true, content: e instanceof Error ? e.message : String(e) };
       }
@@ -192,14 +241,19 @@ export async function chat(history: ChatTurn[], prefs: Preferences, personal: Li
   // Show the listings the assistant referenced; otherwise the latest search results.
   const mentioned = [...ctx.shown.values()].filter((s) => reply.includes(s.listing.id));
   const listings = mentioned.length ? mentioned : [...ctx.shown.values()].slice(0, 6);
-  return { reply: reply || "הנה מה שמצאתי.", preferences: ctx.prefs, listings, mode: "claude" };
+  const result: ChatResult = { reply: reply || "הנה מה שמצאתי.", preferences: ctx.prefs, listings, mode: "claude" };
+  emit({ t: "done", result });
+  return result;
 }
 
 /** Works without an API key: rule-based preference parsing + ranking. */
-export async function fallbackChat(history: ChatTurn[], prefs: Preferences, personal: Listing[] = [], includeDemo = true): Promise<ChatResult> {
+export async function fallbackChat(history: ChatTurn[], prefs: Preferences, personal: Listing[] = [], includeDemo = true, emit: (e: ChatEvent) => void = noop): Promise<ChatResult> {
   const last = [...history].reverse().find((t) => t.role === "user")?.text ?? "";
   const next = parsePreferences(last, prefs);
-  const results = rankListings([...(await sharedPool(includeDemo)), ...personal], next, 6);
+  const pool = [...(await sharedPool(includeDemo)), ...personal];
+  emit({ t: "prefs", preferences: next });
+  emit({ t: "status", text: `מחפש בין ${pool.length.toLocaleString("he-IL")} רכבים…` });
+  const results = rankListings(pool, next, 6);
   const lines: string[] = [];
   const understood = describePrefs(next);
   lines.push(understood ? `הבנתי — מחפשים ${understood}.` : "ספרו לי מה התקציב, למה תשתמשו ברכב ומה חובה (למשל אוטומטי, היברידי, 2020 ומעלה).");
@@ -214,7 +268,11 @@ export async function fallbackChat(history: ChatTurn[], prefs: Preferences, pers
   }
   if (!next.maxPrice) lines.push("מה התקציב המקסימלי?");
   lines.push("_(מצב בסיסי ללא AI — הגדירו ANTHROPIC_API_KEY לשיחה מלאה.)_");
-  return { reply: lines.join("\n"), preferences: next, listings: results, mode: "fallback" };
+  const reply = lines.join("\n");
+  for (const word of reply.split(/(\s+)/)) { emit({ t: "text", delta: word }); if (word.trim()) await new Promise((r) => setTimeout(r, 12)); }
+  const result: ChatResult = { reply, preferences: next, listings: results, mode: "fallback" };
+  emit({ t: "done", result });
+  return result;
 }
 
 export function describePrefs(p: Preferences): string {
