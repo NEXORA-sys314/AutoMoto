@@ -30,7 +30,6 @@ export default async function Home() {
   const pool = await getPool({ includeDemo: false });
   const now = new Date();
   const deals = findDeals(pool, {}, now);
-  const day = deals.filter((d) => now.getTime() - new Date(seenAt(d.l)).getTime() < 86400000).length;
   const sorted = deals.map((d) => d.gross).sort((a, b) => a - b);
   const medianGross = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
   // A taste of the feed: good profit, with a photo, the fresher the better.
@@ -51,7 +50,7 @@ export default async function Home() {
         <div className="hero__media"><CarImage src={HERO_IMAGE} alt="" eager /></div>
         <div className="container hero__in">
           <div className="reveal">
-            <span className="eyebrow"><i /> {day > 0 ? `${day.toLocaleString("he-IL")} רכבים חדשים מתחת לשוק ב־24 השעות האחרונות` : "כלי עבודה לסוחרי רכב"}</span>
+            <span className="eyebrow"><i /> סריקה חיה של יד2, Marketplace ומגרשים · מתעדכן כל כמה דקות</span>
             <h1>הרכב הבא שתרוויחו עליו<br /><em>כבר עלה לאוויר.</em></h1>
             <p className="hero__lead">AutoMoto סורקת כל יום אלפי מודעות מיד2, Marketplace ומגרשים, ומסמנת לכם רק את הרכבים שמתחת למחיר השוק, יחד עם המחיר המקסימלי לשלם כדי להרוויח. אתם מגיעים ראשונים, עם מספרים ביד.</p>
             <div className="hero__ctas">
