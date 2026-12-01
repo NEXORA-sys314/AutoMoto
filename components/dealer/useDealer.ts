@@ -5,7 +5,7 @@ import { useAccount } from "../useAccount";
 
 export interface Dealer {
   business_name: string; business_id: string; contact_name: string; phone: string; city: string;
-  status: "pending" | "approved" | "rejected"; note?: string | null;
+  status: "pending" | "approved" | "rejected"; note?: string | null; is_demo?: boolean;
 }
 
 /** The signed-in user's dealer record from the database (undefined while loading, null if none). */

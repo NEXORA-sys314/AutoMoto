@@ -24,7 +24,7 @@ export default function DealCard({ s, highlighted = false, delay }: { s: ScoredL
           <CarImage src={listingImage(l)} alt={`${name} ${l.year}`} />
         </Link>
         <div className="deal-card__tags">
-          {l.verified && <span className="tag tag--verified">✓ בעלות מאומתת</span>}
+          {l.verified && <span className="tag tag--verified">{l.sellerType === "dealer" ? "✓ סוחר מאומת" : "✓ בעלות מאומתת"}</span>}
           {s.dealRating === "great" && <span className="tag tag--green">עסקה חמה</span>}
           {highlighted && <span className="tag tag--orange">מומלץ לך</span>}
           {mine && <span className="tag tag--dark">ייבוא · {l.source === "web" && l.sourceHost ? l.sourceHost : SOURCE_HE[l.source]}</span>}

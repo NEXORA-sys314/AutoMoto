@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase, type Role } from "@/lib/supabaseBrowser";
 import { Check } from "./Icons";
 import { validBusinessId, validPhoneNumber } from "@/lib/ids";
@@ -19,7 +19,7 @@ const ERR: [RegExp, string][] = [
 ];
 const heErr = (m: string) => ERR.find(([r]) => r.test(m))?.[1] ?? "משהו השתבש. נסו שוב.";
 
-export default function AuthForm({ initial, initialRole, next }: { initial: Mode; initialRole?: Role; next?: string }) {
+export default function AuthForm({ initial, initialRole, next, demo: startDemo }: { initial: Mode; initialRole?: Role; next?: string; demo?: boolean }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(initial);
   const [role, setRole] = useState<Role | null>(initialRole ?? null);
@@ -27,6 +27,15 @@ export default function AuthForm({ initial, initialRole, next }: { initial: Mode
   const [state, setState] = useState<{ kind: "idle" | "busy" | "err" | "sent"; msg?: string }>({ kind: "idle" });
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
   const sb = supabase();
+  // POC walkthrough: fills made-up business details; the account opens at once and is marked as a demo.
+  const [demo, setDemo] = useState(false);
+  const fillDemo = () => {
+    const tag = Math.random().toString(36).slice(2, 8);
+    setDemo(true);
+    setF({ ...f, business: "מגרש הדגמה", businessId: "000000018", name: "סוחר לדוגמה", phone: "050-1234567", city: "תל אביב",
+      email: `demo-${tag}@example.com`, password: `Demo-${tag}-2026`, terms: true });
+  };
+  useEffect(() => { if (startDemo && initialRole === "dealer") fillDemo(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -62,7 +71,7 @@ export default function AuthForm({ initial, initialRole, next }: { initial: Mode
     }
     if (role === "dealer") {
       // Dealer verification request: the database sets the status (pending) and the owner approves it.
-      await sb.rpc("automoto_dealer_apply", { p_business_name: f.business, p_business_id: f.businessId, p_contact_name: f.name, p_phone: f.phone, p_city: f.city });
+      await sb.rpc("automoto_dealer_apply", { p_business_name: f.business, p_business_id: f.businessId, p_contact_name: f.name, p_phone: f.phone, p_city: f.city, p_demo: demo });
       router.push("/dealer");
       return;
     }
@@ -108,9 +117,16 @@ export default function AuthForm({ initial, initialRole, next }: { initial: Mode
       <h1>{mode === "login" ? "ברוכים השבים" : mode === "reset" ? "איפוס סיסמה" : role === "dealer" ? "חשבון סוחר" : "חשבון קונה"}</h1>
       {mode === "register" && (
         <p className="auth-sub">
-          {role === "dealer" ? "אחרי ההרשמה נאמת את מספר העוסק (בדרך כלל עד יום עסקים) והכלים ייפתחו." : "חינם. שומרים רכבים, מקבלים התראות על עסקאות ומפרסמים רכב למכירה."}
+          {role === "dealer" ? (demo ? "חשבון הדמיה: כל הכלים נפתחים מיד, עם נתוני שוק אמיתיים." : "אחרי ההרשמה נאמת את מספר העוסק (בדרך כלל עד יום עסקים) והכלים ייפתחו.") : "חינם. שומרים רכבים, מקבלים התראות על עסקאות ומפרסמים רכב למכירה."}
           {" "}<button type="button" className="textlink" onClick={() => setRole(null)}>החלפת סוג חשבון</button>
         </p>
+      )}
+      {mode === "register" && role === "dealer" && (
+        <div className="demo-box">
+          {demo
+            ? <p>✓ מולאו פרטי הדמיה. החשבון ייפתח מיד, בלי אימות, ויסומן "הדמיה". שמרו את הסיסמה: <b dir="ltr">{f.password}</b></p>
+            : <><p>רק רוצים לראות איך זה עובד? אפשר להירשם עם פרטים לדוגמה.</p><button type="button" className="btn btn--ghost btn--sm" onClick={fillDemo}>מילוי פרטי הדמיה</button></>}
+        </div>
       )}
       {mode === "register" && role === "dealer" && (
         <div className="field-pair">

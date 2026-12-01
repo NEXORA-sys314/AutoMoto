@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { Logo, Menu, X } from "./Icons";
 import { useAccount } from "./useAccount";
 
+// The site leads with the dealer tools; buyer pages are linked from the footer ("לקונים").
 const LINKS: { href: string; label: string; badge?: string }[] = [
-  { href: "/search", label: "מציאת רכב" },
-  { href: "/search?chat=1", label: "העוזר החכם", badge: "AI" },
-  { href: "/market", label: "שווי רכב" },
-  { href: "/sell", label: "מכירת רכב" },
-  { href: "/dealer", label: "לסוחרים", badge: "חדש" },
+  { href: "/dealer", label: "ציד עסקאות" },
+  { href: "/dealer/calculator", label: "מחשבון עסקה" },
+  { href: "/dealer/inventory", label: "מלאי" },
+  { href: "/dealer/leads", label: "לידים" },
+  { href: "/market", label: "מחירי שוק" },
 ];
 
 export function Brand() {
@@ -49,7 +50,9 @@ export default function Header({ solid = false }: { solid?: boolean }) {
               </>
             )}
           </div>
-          <Link href="/search" className="btn btn--primary btn--sm">מצאו לי עסקה</Link>
+          {account
+            ? <Link href="/dealer" className="btn btn--primary btn--sm">לאזור הסוחרים</Link>
+            : <Link href="/login?mode=register&role=dealer&demo=1" className="btn btn--primary btn--sm">צפייה בהדמיה</Link>}
           <button className="menu-btn" aria-label={open ? "סגירת תפריט" : "פתיחת תפריט"} aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? <X size={24} /> : <Menu />}
           </button>
@@ -59,6 +62,7 @@ export default function Header({ solid = false }: { solid?: boolean }) {
         <nav className="mobile-nav" aria-label="ניווט נייד" onClick={() => setOpen(false)}>
           {LINKS.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
           {account ? <Link href="/account">החשבון שלי</Link> : <Link href="/login">התחברות / הרשמה</Link>}
+          <Link href="/buyers" className="mobile-nav__minor">לקונים: חיפוש רכב לעצמכם</Link>
         </nav>
       )}
     </header>

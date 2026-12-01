@@ -62,7 +62,7 @@ function View() {
         <div className="account-grid">
           <Link href="/search" className="account-tile"><strong>{favs.size}</strong><span>רכבים שמורים</span></Link>
           <Link href="/search?chat=1" className="account-tile"><strong>AI</strong><span>שיחה עם העוזר החכם</span></Link>
-          <Link href="/#alerts" className="account-tile"><strong>🔔</strong><span>התראות על עסקאות</span></Link>
+          <Link href="/buyers#alerts" className="account-tile"><strong>🔔</strong><span>התראות על עסקאות</span></Link>
           <Link href="/sell" className="account-tile"><strong>₪</strong><span>מכירת הרכב שלי</span></Link>
           <Link href="/market" className="account-tile"><strong>📈</strong><span>כמה שווה הרכב שלי</span></Link>
         </div>

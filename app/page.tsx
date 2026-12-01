@@ -1,115 +1,154 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import SearchPanel from "@/components/SearchPanel";
-import AlertsForm from "@/components/AlertsForm";
-import ChatWidget from "@/components/ChatWidget";
-import { SITE_NAME, SITE_URL } from "@/lib/site";
-import type { Metadata } from "next";
-
-export const metadata: Metadata = { alternates: { canonical: "/" } };
 import CarImage from "@/components/CarImage";
-import HeroChat from "@/components/HeroChat";
-import PersonalDeals from "@/components/PersonalDeals";
-import { Chat, Check, Handshake, Scale, Search } from "@/components/Icons";
+import { Check } from "@/components/Icons";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { getPool } from "@/lib/pool";
-import { computeInsights } from "@/lib/insights";
-import { rankListings } from "@/lib/scoring";
-import { CATEGORIES, categoryPrefs } from "@/lib/categories";
-import { CATEGORY_IMAGE, HERO_IMAGE } from "@/lib/images";
-import { ils } from "@/lib/i18n";
+import { findDeals, seenAt } from "@/lib/deals";
+import { liquidityFor, SPEED_HE } from "@/lib/flip";
+import { HERO_IMAGE } from "@/lib/images";
+import { ils, kmFmt, makeHe } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = {
+  title: { absolute: "AutoMoto לסוחרי רכב — רכבים מתחת למחיר השוק, לפני כולם" },
+  description: "כלי עבודה לסוחרי רכב: סריקה יומית של אלפי מודעות יד שנייה, התראה על רכבים מתחת למחיר השוק, מחשבון שאומר כמה מקסימום לשלם, וניהול מלאי ולידים במקום אחד.",
+  alternates: { canonical: "/" },
+};
+
+function ago(iso: string, now: number): string {
+  const m = Math.max(1, Math.round((now - new Date(iso).getTime()) / 60000));
+  if (m < 60) return `לפני ${m} דק׳`;
+  if (m < 1440) return `לפני ${Math.round(m / 60)} שע׳`;
+  const d = Math.round(m / 1440);
+  return d === 1 ? "אתמול" : `לפני ${d} ימים`;
+}
 
 export default async function Home() {
-  const pool = await getPool();
-  const ins = computeInsights(pool);
-  const catCounts = Object.fromEntries(CATEGORIES.map((c) => [c.id, rankListings(pool, categoryPrefs(c.id), 1000).length]));
+  const pool = await getPool({ includeDemo: false });
+  const now = new Date();
+  const deals = findDeals(pool, { privateOnly: true }, now);
+  const day = deals.filter((d) => now.getTime() - new Date(seenAt(d.l)).getTime() < 86400000).length;
+  const sorted = deals.map((d) => d.gross).sort((a, b) => a - b);
+  const medianGross = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+  // A taste of the feed: good profit, with a photo, the fresher the better.
+  const teaser = deals.filter((d) => d.l.imageUrl || d.l.images?.length).slice(0, 40)
+    .sort((a, b) => +new Date(seenAt(b.l)) - +new Date(seenAt(a.l))).slice(0, 3)
+    .map((d) => ({ ...d, liq: liquidityFor(d.l, pool, now, d.l.id) }));
+  const top = teaser[0];
 
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([
-        { "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url: SITE_URL, inLanguage: "he",
-          potentialAction: { "@type": "SearchAction", target: `${SITE_URL}/search?chat=1&q={search_term_string}`, "query-input": "required name=search_term_string" } },
+        { "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url: SITE_URL, inLanguage: "he" },
         { "@context": "https://schema.org", "@type": "Organization", name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/icon.svg` },
       ]) }} />
       <Header />
 
-      {/* Hero */}
-      <section className="hero">
+      <section className="hero hero--dealer">
         <div className="hero__media"><CarImage src={HERO_IMAGE} alt="" eager /></div>
         <div className="container hero__in">
           <div className="reveal">
-            <span className="eyebrow"><i /> {ins.dealsThisWeek} עסקאות חדשות מתחת לשוק השבוע</span>
-            <h1>העסקה הבאה שלך<br /><em>על גלגלים</em></h1>
-            <p className="hero__lead">אנחנו סורקים מודעות מיד2, Marketplace וקבוצות וואטסאפ ומשווים כל מחיר לשווי השוק האמיתי. פשוט ספרו לעוזר החכם מה אתם צריכים, והוא ימצא לכם את העסקה.</p>
+            <span className="eyebrow"><i /> {day > 0 ? `${day.toLocaleString("he-IL")} רכבים חדשים מתחת לשוק ב־24 השעות האחרונות` : "כלי עבודה לסוחרי רכב"}</span>
+            <h1>הרכב הבא שתרוויחו עליו<br /><em>כבר עלה לאוויר.</em></h1>
+            <p className="hero__lead">AutoMoto סורקת כל יום אלפי מודעות מיד2, Marketplace ומגרשים, ומסמנת לכם רק את הרכבים שמתחת למחיר השוק, יחד עם המחיר המקסימלי לשלם כדי להרוויח. אתם מגיעים ראשונים, עם מספרים ביד.</p>
             <div className="hero__ctas">
-              <Link href="/search" className="btn btn--primary btn--lg">מצאתי את הרכב שלי</Link>
-              <Link href="/search?chat=1" className="btn btn--ghost-light btn--lg"><Chat /> דברו עם העוזר החכם</Link>
+              <Link href="/login?mode=register&role=dealer" className="btn btn--primary btn--lg">פתיחת חשבון סוחר</Link>
+              <Link href="/login?mode=register&role=dealer&demo=1" className="btn btn--ghost-light btn--lg">צפייה בהדמיה</Link>
             </div>
             <div className="hero__trust">
-              <div><strong className="num">{ins.totalListings.toLocaleString("he-IL")}</strong><span>מודעות פעילות</span></div>
-              <div><strong className="num">{ils(ins.avgSavings)}</strong><span>חיסכון ממוצע בעסקה טובה</span></div>
-              <div><strong>3</strong><span>מקורות במקום אחד</span></div>
+              <div><strong className="num">{pool.length.toLocaleString("he-IL")}</strong><span>מודעות נסרקות עכשיו</span></div>
+              <div><strong className="num">{deals.length.toLocaleString("he-IL")}</strong><span>מתחת לשוק, ממוכרים פרטיים</span></div>
+              <div><strong className="num">{ils(medianGross)}</strong><span>רווח גולמי חציוני לעסקה</span></div>
             </div>
           </div>
-          <div className="reveal" style={{ animationDelay: ".15s" }}><HeroChat /></div>
+          {top && (
+            <div className="reveal deal-peek" style={{ animationDelay: ".15s" }}>
+              <div className="deal-peek__head"><span className="tag tag--new">חדש</span><span>{ago(seenAt(top.l), now.getTime())}</span></div>
+              <h3>{makeHe(top.l.make)} {top.l.model} {top.l.year}</h3>
+              <p>{kmFmt(top.l.km)}{top.l.hand ? ` · יד ${top.l.hand}` : ""}{top.l.city ? ` · ${top.l.city}` : ""}</p>
+              <div className="deal-peek__nums">
+                <div><span>מבוקש</span><b className="num">{ils(top.l.price)}</b></div>
+                <div><span>שווי שוק</span><b className="num">{ils(Math.round(top.m.estimate / 500) * 500)}</b></div>
+              </div>
+              <div className="deal-peek__profit"><span>רווח גולמי צפוי</span><strong className="num">{ils(top.gross)}</strong><em>{top.pct}% מתחת לשוק · {SPEED_HE[top.liq.speed]}</em></div>
+              <Link href="/dealer" className="btn btn--primary btn--block">לכל העסקאות</Link>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* Search */}
-      <div className="container search-wrap"><SearchPanel /></div>
+      {teaser.length > 1 && (
+        <section className="section">
+          <div className="container">
+            <div className="section__head">
+              <div><span className="kicker">עכשיו באוויר</span><h2>ככה נראה ציד עסקאות</h2></div>
+              <Link href="/dealer" className="textlink">לכל {deals.length.toLocaleString("he-IL")} העסקאות ←</Link>
+            </div>
+            <div className="peek-grid">
+              {teaser.map(({ l, m, gross, pct, liq }) => (
+                <Link key={l.id} href="/dealer" className="peek-card">
+                  <div className="peek-card__img"><CarImage src={l.imageUrl ?? l.images?.[0] ?? HERO_IMAGE} alt="" /></div>
+                  <div className="peek-card__body">
+                    <span className="peek-card__ago">{ago(seenAt(l), now.getTime())}</span>
+                    <h3>{makeHe(l.make)} {l.model} {l.year}</h3>
+                    <p>{kmFmt(l.km)}{l.city ? ` · ${l.city}` : ""}</p>
+                    <div className="peek-card__nums">
+                      <span>מבוקש <b className="num">{ils(l.price)}</b></span>
+                      <span>שווי <b className="num">{ils(Math.round(m.estimate / 500) * 500)}</b></span>
+                    </div>
+                    <div className="peek-card__profit"><b className="num">{ils(gross)}</b> רווח גולמי · {pct}% מתחת · {SPEED_HE[liq.speed]}</div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
-      {/* How it works: one slim strip */}
-      <div className="container how-strip" aria-label="איך זה עובד">
-        <div className="how-strip__step"><span className="how-strip__ic"><Search size={18} /></span><div><b>מחפשים או מדברים</b><span>סינון או שיחה עם העוזר החכם</span></div></div>
-        <div className="how-strip__step"><span className="how-strip__ic"><Scale size={18} /></span><div><b>משווים לשוק</b><span>כל רכב מול שווי השוק שלו</span></div></div>
-        <div className="how-strip__step"><span className="how-strip__ic"><Handshake size={18} /></span><div><b>סוגרים עסקה</b><span>פונים למוכר עם נתונים ביד</span></div></div>
-      </div>
+      <section className="section section--soft">
+        <div className="container principle">
+          <div>
+            <span className="kicker">העיקרון</span>
+            <h2>הרווח נעשה בקנייה, לא במכירה</h2>
+            <p>מי שקונה במחיר הנכון יכול למכור בכל רגע ברווח. לכן לכל רכב אנחנו מחשבים כמה הוא שווה בשוק, כמה תעלה ההכנה, וכמה מקסימום לשלם עליו. ככה אתם נותנים מחיר בשיחה הראשונה, וסוגרים לפני שהמוכר מתחיל להתייעץ.</p>
+            <ul className="alerts__perks">
+              <li><Check /> שווי שוק לפי רכבים דומים שבאוויר עכשיו</li>
+              <li><Check /> עלויות הכנה לפי המחירים של המוסך שלכם</li>
+              <li><Check /> כמה מהר הדגם נמכר, לפני שקונים</li>
+            </ul>
+          </div>
+          <div className="principle__calc" aria-label="דוגמה לחישוב">
+            <div><span>מחיר מכירה צפוי</span><b className="num">₪52,900</b></div>
+            <div><span>− הכנה (צבע ל־2 חלקים, טסט, שטיפה)</span><b className="num">₪2,460</b></div>
+            <div><span>− הרווח שאתם רוצים</span><b className="num">₪5,000</b></div>
+            <div className="principle__total"><span>מחיר קנייה מקסימלי</span><b className="num">₪45,000</b></div>
+          </div>
+        </div>
+      </section>
 
-      <PersonalDeals />
-
-      {/* Categories */}
       <section className="section">
         <div className="container">
-          <div className="section__head">
-            <div><span className="kicker">גלישה לפי סגנון</span><h2>מה מתאים לך?</h2></div>
-          </div>
-          <div className="cat-grid">
-            {CATEGORIES.map((c) => (
-              <Link key={c.id} href={`/search?cat=${c.id}`} className="cat-card">
-                <CarImage src={CATEGORY_IMAGE[c.id]} alt="" />
-                <div className="cat-card__body">
-                  <div><h3>{c.title}</h3><p>{c.blurb}</p></div>
-                  <span className="cat-card__count">{catCounts[c.id]} רכבים</span>
-                </div>
-              </Link>
-            ))}
+          <div className="section__head"><div><span className="kicker">מהקנייה ועד המכירה</span><h2>כל העסק במקום אחד</h2></div></div>
+          <div className="tools-grid">
+            <Link href="/dealer" className="tool-card"><span className="tool-card__ic">🎯</span><h3>ציד עסקאות</h3><p>רכבים מתחת לשווי, ממוינים לפי רווח. החיפוש שלכם נשמר, וכל רכב חדש מסומן.</p></Link>
+            <Link href="/dealer/calculator" className="tool-card"><span className="tool-card__ic">🧮</span><h3>מחשבון עסקה</h3><p>מחיר מכירה, פחות הכנה, פחות רווח, שווה המחיר המקסימלי לשלם. תוך שנייה.</p></Link>
+            <Link href="/dealer/inventory" className="tool-card"><span className="tool-card__ic">🔧</span><h3>מלאי והכנה</h3><p>מה כל רכב עוד צריך, תוכנית עבודה למחר, ורווח אמיתי בסוף כל עסקה.</p></Link>
+            <Link href="/dealer/leads" className="tool-card"><span className="tool-card__ic">📞</span><h3>פרסום ולידים</h3><p>פרסום באתר בלחיצה עם תג סוחר מאומת. כל פנייה נשמרת עם תזכורת לחזור.</p></Link>
           </div>
         </div>
       </section>
 
-      {/* Alerts */}
-      <section className="section" id="alerts">
-        <div className="container">
-          <div className="alerts">
-            <div>
-              <span className="kicker" style={{ color: "var(--orange)" }}>התראות עסקה</span>
-              <h2>אל תפספס את העסקה הבאה שלך</h2>
-              <p>העסקאות הטובות נעלמות תוך שעות. הגדירו מה אתם מחפשים ונשלח לכם התראה ברגע שעולה רכב מתחת לשווי השוק.</p>
-              <ul className="alerts__perks">
-                <li><Check /> התראה מיידית על רכבים מתחת לשוק</li>
-                <li><Check /> סריקה של יד2, Marketplace וקבוצות וואטסאפ</li>
-                <li><Check /> חינם, בלי התחייבות</li>
-              </ul>
-            </div>
-            <AlertsForm />
-          </div>
+      <section className="section section--soft">
+        <div className="container side-doors">
+          <Link href="/sell" className="side-door"><b>מוכרים רכב פרטי?</b><span>פרסמו אותו בחינם, עם אימות בעלות מול משרד התחבורה.</span></Link>
+          <Link href="/buyers" className="side-door"><b>מחפשים רכב לעצמכם?</b><span>כל המודעות מול שווי השוק, עם עוזר חכם.</span></Link>
         </div>
       </section>
 
       <Footer />
-      <ChatWidget />
     </>
   );
 }

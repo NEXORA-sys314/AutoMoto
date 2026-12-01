@@ -9,7 +9,7 @@ export default function Footer() {
         <div className="footer__grid">
           <div>
             <Brand />
-            <p className="footer__about">AutoMoto אוספת מודעות רכב מיד2, מ־Facebook Marketplace ומקבוצות וואטסאפ, משווה כל מחיר לשווי השוק ומציגה לכם רק את העסקאות שבאמת שוות בדיקה.</p>
+            <p className="footer__about">AutoMoto סורקת מודעות רכב מיד2, מ־Facebook Marketplace וממגרשים, משווה כל מחיר לשווי השוק ומסמנת לסוחרים את העסקאות שבאמת שוות קנייה.</p>
             <div className="social">
               <a href="#" aria-label="פייסבוק"><Facebook /></a>
               <a href="#" aria-label="אינסטגרם"><Instagram /></a>
@@ -18,12 +18,24 @@ export default function Footer() {
             </div>
           </div>
           <div>
-            <h4>ניווט</h4>
+            <h4>לסוחרים</h4>
             <ul>
-              <li><Link href="/search">מציאת רכב</Link></li>
+              <li><Link href="/dealer">ציד עסקאות</Link></li>
+              <li><Link href="/dealer/calculator">מחשבון עסקה</Link></li>
+              <li><Link href="/dealer/inventory">מלאי והכנה</Link></li>
+              <li><Link href="/dealer/leads">לידים</Link></li>
+              <li><Link href="/login?mode=register&role=dealer&demo=1">צפייה בהדמיה</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h4>לקונים</h4>
+            <ul>
+              <li><Link href="/buyers">מציאת רכב</Link></li>
+              <li><Link href="/search?chat=1">העוזר החכם</Link></li>
               <li><Link href="/cars">רכבים לפי יצרן</Link></li>
-              <li><Link href="/market">מחשבון שווי רכב</Link></li>
-              <li><Link href="/sell">מכירת רכב</Link></li>
+              <li><Link href="/market">כמה שווה הרכב שלי</Link></li>
+              <li><Link href="/sell">מכירת רכב פרטי</Link></li>
+              <li><Link href="/buyers#alerts">התראות על עסקאות</Link></li>
             </ul>
           </div>
           <div>
@@ -32,13 +44,6 @@ export default function Footer() {
               {[["toyota", "טויוטה"], ["hyundai", "יונדאי"], ["kia", "קיה"], ["mazda", "מאזדה"], ["skoda", "סקודה"], ["mitsubishi", "מיצובישי"]].map(([s, he]) => (
                 <li key={s}><Link href={`/cars/${s}`}>{he} יד שנייה</Link></li>
               ))}
-            </ul>
-          </div>
-          <div>
-            <h4>על הפלטפורמה</h4>
-            <ul>
-              <li><Link href="/#alerts">התראות על עסקאות</Link></li>
-              <li><Link href="/sell#import">ייבוא מודעות מכל אתר</Link></li>
             </ul>
           </div>
           <div>

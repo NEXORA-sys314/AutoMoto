@@ -7,6 +7,8 @@ import { useDealer, type Dealer } from "./useDealer";
 const TABS = [
   { href: "/dealer", label: "ציד עסקאות" },
   { href: "/dealer/calculator", label: "מחשבון עסקה" },
+  { href: "/dealer/inventory", label: "מלאי" },
+  { href: "/dealer/leads", label: "לידים" },
 ];
 
 export function DealerNav({ dealer }: { dealer: Dealer }) {
@@ -14,7 +16,7 @@ export function DealerNav({ dealer }: { dealer: Dealer }) {
   return (
     <div className="dealer-nav">
       <div className="dealer-nav__who">
-        <span className="role-badge role-badge--dealer">סוחר מאומת ✓</span>
+        {dealer.is_demo ? <span className="role-badge role-badge--demo">חשבון הדמיה</span> : <span className="role-badge role-badge--dealer">סוחר מאומת ✓</span>}
         <strong>{dealer.business_name}</strong>
       </div>
       <nav className="dealer-nav__tabs" aria-label="כלי הסוחרים">
@@ -35,7 +37,8 @@ export default function DealerGate({ children }: { children: (d: Dealer) => Reac
         <h1>אזור הסוחרים</h1>
         <p className="auth-sub">כלים לסוחרי רכב: ציד רכבים מתחת למחיר השוק ומחשבון שאומר כמה מקסימום לשלם כדי להרוויח.</p>
         <Link href="/login?mode=register&role=dealer" className="btn btn--primary btn--lg">פתיחת חשבון סוחר</Link>
-        <Link href="/login?next=/dealer" className="btn btn--ghost">כבר יש לי חשבון</Link>
+        <Link href="/login?mode=register&role=dealer&demo=1" className="btn btn--ghost">צפייה בהדמיה (בלי פרטים אמיתיים)</Link>
+        <Link href="/login?next=/dealer" className="textlink">כבר יש לי חשבון</Link>
       </div>
     );
   }

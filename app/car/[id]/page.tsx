@@ -9,6 +9,7 @@ import BackButton from "@/components/BackButton";
 import DealCard from "@/components/DealCard";
 import CarActions from "@/components/CarActions";
 import DealerCarButton from "@/components/dealer/DealerCarButton";
+import LeadForm from "@/components/LeadForm";
 import { getPool } from "@/lib/pool";
 import { rankListings, scoreListing } from "@/lib/scoring";
 import { listingImage } from "@/lib/images";
@@ -49,7 +50,7 @@ export default async function CarPage({ params }: P) {
   const specs: [string, string][] = [
     ["שנתון", String(l.year)], ["קילומטראז׳", kmFmt(l.km)], ["יד", l.hand ? String(l.hand) : "—"],
     ["הנעה", l.fuel ? FUEL_HE[l.fuel] : "—"], ["תיבת הילוכים", l.gearbox ? GEARBOX_HE[l.gearbox] : "—"], ["סוג", l.bodyType ? BODY_HE[l.bodyType] : "—"],
-    ["נפח מנוע", l.engineCc ? `${l.engineCc.toLocaleString("he-IL")} סמ״ק` : "—"], ["מיקום", l.city ?? "—"], ["מקור", l.verified ? "מוכר פרטי, בעלות מאומתת" : SOURCE_HE[l.source]],
+    ["נפח מנוע", l.engineCc ? `${l.engineCc.toLocaleString("he-IL")} סמ״ק` : "—"], ["מיקום", l.city ?? "—"], ["מקור", l.verified ? (l.sellerType === "dealer" ? `סוחר מאומת · ${l.contact?.name ?? ""}` : "מוכר פרטי, בעלות מאומתת") : SOURCE_HE[l.source]],
     ...(l.color ? [["צבע", l.color] as [string, string]] : []),
     ...(l.testValidUntil ? [["טסט בתוקף עד", new Date(l.testValidUntil).toLocaleDateString("he-IL")] as [string, string]] : []),
   ];
@@ -102,7 +103,7 @@ export default async function CarPage({ params }: P) {
           {l.description && !l.rawText && <p style={{ marginTop: 24, color: "var(--ink-2)" }}>{l.description}</p>}
         </div>
         <aside className="detail__card">
-          {l.verified && <div className="verified-badge">✓ בעלות מאומתת · נבדק מול רישיון הרכב ומשרד התחבורה</div>}
+          {l.verified && <div className="verified-badge">{l.sellerType === "dealer" ? `✓ סוחר מאומת · ${l.contact?.name ?? ""} · מספר הרישוי נבדק מול משרד התחבורה` : "✓ בעלות מאומתת · נבדק מול רישיון הרכב ומשרד התחבורה"}</div>}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span className={`save-pill ${savePct >= 1 ? "" : "save-pill--neutral"}`}>{savePct >= 1 ? `${Math.round(savePct)}% מתחת לשוק` : DEAL_HE[s.dealRating]}</span>
           </div>
@@ -124,6 +125,7 @@ export default async function CarPage({ params }: P) {
             {s.warnings.map((w) => <li key={w}><span className="warn">!</span>{w}</li>)}
           </ul>
           <CarActions id={l.id} name={name} url={l.sourceUrl} contact={l.contact} via={l.id.startsWith("y2-") ? "יד2" : l.id.startsWith("fb-") ? "Marketplace" : l.id.startsWith("fz-") ? "freesbe" : l.id.startsWith("cw-") ? "carwiz" : undefined} />
+          {/^dl-[0-9a-f]{12}$/.test(l.id) && <LeadForm listingId={l.id} carName={name} dealerName={l.contact?.name ?? "הסוחר"} />}
           <DealerCarButton id={l.id} />
         </aside>
       </div>

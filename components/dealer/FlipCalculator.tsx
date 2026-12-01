@@ -3,6 +3,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { COST_PRESETS, SPEED_HE, computeFlip, defaultProfit, itemTotal, type CostItem, type Liquidity } from "@/lib/flip";
 import { ils, kmFmt, makeHe } from "@/lib/i18n";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabaseBrowser";
+import { newTaskId } from "@/lib/dealerTypes";
 import { dealerFetch } from "./useDealer";
 
 interface FlipData {
@@ -34,8 +37,26 @@ export default function FlipCalculator({ index, listingId }: { index: Record<str
   const [profit, setProfit] = useState(0);
   const [ask, setAsk] = useState(0);
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
+  const router = useRouter();
+  const [buying, setBuying] = useState(false);
 
   useEffect(() => { setRows(loadRows()); }, []);
+
+  // "I bought it": the car goes into the inventory with the price paid, the planned sale and the prep tasks.
+  async function bought() {
+    const d = state.d;
+    if (!d) return;
+    setBuying(true);
+    const { data, error } = await supabase()!.from("automoto_dealer_cars").insert({
+      listing_id: d.listing?.id ?? null, make: d.car.make, model: d.car.model, year: d.car.year,
+      km: d.listing?.km || d.car.km || null, hand: d.listing?.hand ?? d.car.hand ?? null, city: d.listing?.city ?? null,
+      bought_price: ask || res.maxBuy, target_price: sale, planned_profit: profit, status: "prep",
+      tasks: items.map((c) => ({ id: newTaskId(), key: c.key, label: c.unit && (c.qty ?? 1) > 1 ? `${c.label} (${c.qty})` : c.label, cost: itemTotal(c), done: false })),
+    }).select("id").single();
+    setBuying(false);
+    if (error) return setState({ ...state, kind: "err", msg: "ההוספה למלאי נכשלה" });
+    router.push(`/dealer/inventory?car=${data.id}`);
+  }
   const saveAmount = (key: string, amount: number) => {
     try { const s = JSON.parse(localStorage.getItem(COSTS_KEY) ?? "{}"); s[key] = amount; localStorage.setItem(COSTS_KEY, JSON.stringify(s)); } catch {}
   };
@@ -184,6 +205,7 @@ export default function FlipCalculator({ index, listingId }: { index: Record<str
                 ))}
               </ul>
               <p className="flip__total">סה״כ הכנה: <b className="num">{ils(res.costs)}</b></p>
+              <button type="button" className="btn btn--primary btn--block" onClick={bought} disabled={buying}>{buying ? "מוסיף…" : `✓ קניתי את הרכב ב־${ils(ask || res.maxBuy)}, להוסיף למלאי`}</button>
               <p className="muted small">רכב יקר או דגם עם תקלה ידועה? שווה לשלם על בדיקה במכון או לקחת מכונאי. בדרך כלל זה מוריד מהמחיר יותר ממה שזה עולה.</p>
             </section>
           </div>

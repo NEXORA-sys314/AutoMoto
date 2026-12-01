@@ -5,7 +5,7 @@
  */
 export interface DealerRecord {
   user_id: string; business_name: string; business_id: string; contact_name: string; phone: string; city: string;
-  status: "pending" | "approved" | "rejected"; note?: string | null; created_at: string;
+  status: "pending" | "approved" | "rejected"; note?: string | null; created_at: string; is_demo?: boolean;
 }
 
 export async function dealerFromToken(token: string | null | undefined): Promise<DealerRecord | null> {

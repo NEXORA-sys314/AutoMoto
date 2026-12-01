@@ -2,10 +2,14 @@
 import DealerGate, { DealerNav } from "./DealerGate";
 import DealHunt from "./DealHunt";
 import FlipCalculator from "./FlipCalculator";
+import Inventory from "./Inventory";
+import Leads from "./Leads";
 
 type Props =
   | { view: "hunt"; makes: string[] }
-  | { view: "calculator"; index: Record<string, string[]>; listingId?: string };
+  | { view: "calculator"; index: Record<string, string[]>; listingId?: string }
+  | { view: "inventory" }
+  | { view: "leads" };
 
 export default function DealerArea(props: Props) {
   return (
@@ -13,7 +17,10 @@ export default function DealerArea(props: Props) {
       {(dealer) => (
         <>
           <DealerNav dealer={dealer} />
-          {props.view === "hunt" ? <DealHunt makes={props.makes} /> : (
+          {props.view === "hunt" && <DealHunt makes={props.makes} />}
+          {props.view === "inventory" && <Inventory dealer={dealer} />}
+          {props.view === "leads" && <Leads dealer={dealer} />}
+          {props.view === "calculator" && (
             <>
               <div className="hunt__bar"><div>
                 <h1>מחשבון עסקה</h1>

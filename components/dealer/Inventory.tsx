@@ -1,0 +1,229 @@
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { supabase } from "@/lib/supabaseBrowser";
+import { COST_PRESETS } from "@/lib/flip";
+import { CAR_STATUS_HE, carProfit, carTitle, newTaskId, prepCost, type CarStatus, type DealerCar, type PrepTask } from "@/lib/dealerTypes";
+import { ils, kmFmt, makeHe } from "@/lib/i18n";
+import CarEditor from "./CarEditor";
+import type { Dealer } from "./useDealer";
+
+const COLS: CarStatus[] = ["prep", "ready", "published", "sold"];
+
+function sampleCars(): Partial<DealerCar>[] {
+  const t = (key: string, done = false, cost?: number): PrepTask => {
+    const p = COST_PRESETS.find((c) => c.key === key)!;
+    return { id: newTaskId(), key, label: p.label, cost: cost ?? p.amount, done };
+  };
+  const day = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  return [
+    { make: "Mazda", model: "3", year: 2016, km: 142000, hand: 2, plate: "12-345-67", city: "חיפה", bought_price: 38000, target_price: 47900, planned_profit: 5000, bought_at: day(6), status: "prep",
+      tasks: [t("paint", false, 1800), t("test"), t("wash"), t("polish", true), { id: newTaskId(), key: "custom", label: "מגני רפש", cost: 120, done: false }] },
+    { make: "Kia", model: "Picanto", year: 2019, km: 68000, hand: 1, plate: "456-78-901", city: "קריות", bought_price: 41000, target_price: 49900, planned_profit: 4500, bought_at: day(9), status: "prep",
+      tasks: [t("service"), t("wash"), t("transfer", true)] },
+    { make: "Toyota", model: "Corolla", year: 2017, km: 121000, hand: 2, plate: "78-912-34", city: "חיפה", bought_price: 52000, target_price: 62900, planned_profit: 6000, bought_at: day(14), status: "ready",
+      tasks: [t("test", true), t("wash", true), t("tires", true, 1600), t("transfer", true)] },
+    { make: "Hyundai", model: "i20", year: 2018, km: 95000, hand: 2, plate: "345-67-812", city: "עכו", bought_price: 36000, target_price: 44900, planned_profit: 5000, bought_at: day(25), status: "sold", sold_price: 44000, sold_at: day(0),
+      tasks: [t("paint", true, 900), t("test", true), t("wash", true), t("ads", true)] },
+  ];
+}
+
+/** Step 4: cars the dealer bought, what each still needs, a plan for tomorrow, and the real profit at the end. */
+export default function Inventory({ dealer }: { dealer: Dealer }) {
+  const sb = supabase();
+  const [cars, setCars] = useState<DealerCar[] | null>(null);
+  const [leadCounts, setLeadCounts] = useState<Record<string, number>>({});
+  const [view, setView] = useState<"board" | "plan">("board");
+  const [open, setOpen] = useState<DealerCar | "new" | null>(null);
+  const [err, setErr] = useState("");
+
+  const load = useCallback(async () => {
+    if (!sb) return;
+    const { data, error } = await sb.from("automoto_dealer_cars").select("*").order("created_at", { ascending: false });
+    if (error) { setErr("הטעינה נכשלה"); return; }
+    setCars((data ?? []) as DealerCar[]);
+    const { data: leads } = await sb.from("automoto_leads").select("car_id").not("car_id", "is", null);
+    const counts: Record<string, number> = {};
+    for (const l of leads ?? []) counts[l.car_id as string] = (counts[l.car_id as string] ?? 0) + 1;
+    setLeadCounts(counts);
+  }, [sb]);
+  useEffect(() => { load(); }, [load]);
+  // Open a car straight from a link (?car=id), e.g. right after "I bought it" in the calculator.
+  useEffect(() => {
+    if (!cars) return;
+    const id = new URLSearchParams(window.location.search).get("car");
+    const c = id && cars.find((x) => x.id === id);
+    if (c) { setOpen(c); window.history.replaceState(null, "", "/dealer/inventory"); }
+  }, [cars]);
+
+  async function patch(id: string, p: Partial<DealerCar>) {
+    setCars((cs) => cs?.map((c) => (c.id === id ? { ...c, ...p } : c)) ?? cs);
+    // public_id is written only by the server when publishing; keep it in local state only.
+    const { public_id: _skip, ...rest } = p;
+    void _skip;
+    const { error } = await sb!.from("automoto_dealer_cars").update({ ...rest, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) { setErr("השמירה נכשלה"); load(); }
+  }
+  async function addSamples() {
+    const { error } = await sb!.from("automoto_dealer_cars").insert(sampleCars());
+    if (error) setErr("ההוספה נכשלה"); else load();
+  }
+
+  const stats = useMemo(() => {
+    const list = cars ?? [];
+    const stock = list.filter((c) => c.status !== "sold");
+    const month = new Date().toISOString().slice(0, 7);
+    const soldMonth = list.filter((c) => c.status === "sold" && (c.sold_at ?? "").startsWith(month));
+    return {
+      stock: stock.length,
+      capital: stock.reduce((s, c) => s + (c.bought_price ?? 0) + prepCost(c), 0),
+      planned: stock.reduce((s, c) => s + (carProfit(c).planned ?? 0), 0),
+      earned: soldMonth.reduce((s, c) => s + (carProfit(c).actual ?? 0), 0),
+      soldMonth: soldMonth.length,
+    };
+  }, [cars]);
+
+  // Tomorrow's plan: open tasks grouped by kind, so all tests (or all washes) are done in one run.
+  const plan = useMemo(() => {
+    const groups = new Map<string, { label: string; items: { car: DealerCar; task: PrepTask }[] }>();
+    for (const c of cars ?? []) {
+      if (c.status === "sold") continue;
+      for (const t of c.tasks) {
+        if (t.done) continue;
+        const k = t.key === "custom" ? `custom:${t.label}` : t.key;
+        const g = groups.get(k) ?? { label: t.label, items: [] };
+        g.items.push({ car: c, task: t });
+        groups.set(k, g);
+      }
+    }
+    return [...groups.values()].sort((a, b) => b.items.length - a.items.length);
+  }, [cars]);
+  const toPublish = (cars ?? []).filter((c) => c.status === "ready");
+
+  function planText() {
+    const lines = [`תוכנית עבודה למחר — ${dealer.business_name}`, ""];
+    for (const g of plan) { lines.push(`${g.label}:`); for (const { car } of g.items) lines.push(`• ${carTitle(car, makeHe)}${car.plate ? ` (${car.plate})` : ""}`); lines.push(""); }
+    if (toPublish.length) { lines.push("לפרסם:"); for (const c of toPublish) lines.push(`• ${carTitle(c, makeHe)}`); }
+    return lines.join("\n");
+  }
+
+  if (!cars) return <div className="skeleton" style={{ height: 240 }} />;
+
+  return (
+    <div className="inv">
+      <div className="hunt__bar">
+        <div>
+          <h1>מלאי והכנה</h1>
+          <p className="muted">כל רכב שקניתם: מה הוא עוד צריך, כמה השקעתם וכמה תרוויחו.</p>
+        </div>
+        <div className="hunt__sort">
+          <div className="seg" role="tablist">
+            <button role="tab" aria-selected={view === "board"} className={view === "board" ? "on" : ""} onClick={() => setView("board")}>לוח רכבים</button>
+            <button role="tab" aria-selected={view === "plan"} className={view === "plan" ? "on" : ""} onClick={() => setView("plan")}>תוכנית למחר{plan.length ? ` (${plan.reduce((s, g) => s + g.items.length, 0)})` : ""}</button>
+          </div>
+          <button className="btn btn--primary btn--sm" onClick={() => setOpen("new")}>+ הוספת רכב</button>
+        </div>
+      </div>
+      {err && <p className="form-msg form-msg--err" role="alert">{err}</p>}
+
+      <div className="inv-stats">
+        <div><span>רכבים במלאי</span><b className="num">{stats.stock}</b></div>
+        <div><span>כסף שקוע במלאי</span><b className="num">{ils(stats.capital)}</b></div>
+        <div><span>רווח צפוי מהמלאי</span><b className="num">{ils(stats.planned)}</b></div>
+        <div className="is-green"><span>רווח בפועל החודש ({stats.soldMonth} נמכרו)</span><b className="num">{ils(stats.earned)}</b></div>
+      </div>
+
+      {cars.length === 0 && (
+        <div className="inv-empty">
+          <h2>עוד אין רכבים במלאי</h2>
+          <p className="muted">כשקונים רכב מציד העסקאות, לוחצים במחשבון "קניתי את הרכב" והוא נכנס לכאן עם כל עלויות ההכנה. אפשר גם להוסיף רכב ידנית.</p>
+          <div className="inv-empty__ctas">
+            <button className="btn btn--primary" onClick={() => setOpen("new")}>הוספת רכב ידנית</button>
+            {dealer.is_demo && <button className="btn btn--ghost" onClick={addSamples}>הוספת 4 רכבים לדוגמה</button>}
+          </div>
+        </div>
+      )}
+
+      {cars.length > 0 && view === "board" && (
+        <div className="inv-board">
+          {COLS.map((st) => {
+            const col = cars.filter((c) => c.status === st);
+            return (
+              <section key={st} className={`inv-col inv-col--${st}`}>
+                <h2>{CAR_STATUS_HE[st]} <span>{col.length}</span></h2>
+                {col.length === 0 && <p className="inv-col__empty">אין רכבים</p>}
+                {col.map((c) => {
+                  const done = c.tasks.filter((t) => t.done).length;
+                  const p = carProfit(c);
+                  return (
+                    <button key={c.id} className="inv-card" onClick={() => setOpen(c)}>
+                      {c.photos[0] && <img src={c.photos[0]} alt="" />}
+                      <strong>{carTitle(c, makeHe)}</strong>
+                      <span className="muted">{c.plate ? <span dir="ltr">{c.plate}</span> : "בלי מספר רישוי"}{c.km ? ` · ${kmFmt(c.km)}` : ""}</span>
+                      {c.tasks.length > 0 && st !== "sold" && (
+                        <span className="inv-card__progress" aria-label={`${done} מתוך ${c.tasks.length} משימות`}>
+                          <i style={{ width: `${(done / c.tasks.length) * 100}%` }} /><em>{done}/{c.tasks.length} משימות</em>
+                        </span>
+                      )}
+                      <span className="inv-card__money">
+                        {st === "sold"
+                          ? <>רווח בפועל <b className={`num ${p.actual !== null && p.actual < 0 ? "neg" : ""}`}>{p.actual !== null ? ils(p.actual) : "—"}</b>{p.planned !== null && <em> (תוכנן {ils(p.planned)})</em>}</>
+                          : <>רווח צפוי <b className="num">{p.planned !== null ? ils(p.planned) : "—"}</b></>}
+                      </span>
+                      {!!leadCounts[c.id] && <span className="inv-card__leads">📞 {leadCounts[c.id]} פניות</span>}
+                    </button>
+                  );
+                })}
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {cars.length > 0 && view === "plan" && (
+        <div className="plan">
+          {plan.length === 0 && toPublish.length === 0 && <p className="muted">אין משימות פתוחות. כל הרכבים מוכנים 👌</p>}
+          {plan.map((g) => (
+            <section key={g.label} className="plan__group">
+              <h3>{g.label} <span>{g.items.length}</span></h3>
+              <ul>
+                {g.items.map(({ car, task }) => (
+                  <li key={task.id}>
+                    <label className="check">
+                      <input type="checkbox" checked={task.done} onChange={() => patch(car.id, { tasks: car.tasks.map((t) => (t.id === task.id ? { ...t, done: true } : t)) })} />
+                      {carTitle(car, makeHe)}{car.plate ? <span className="muted" dir="ltr"> · {car.plate}</span> : null}
+                    </label>
+                    <span className="num muted">{task.cost ? ils(task.cost) : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+          {toPublish.length > 0 && (
+            <section className="plan__group plan__group--publish">
+              <h3>מוכנים, לפרסם <span>{toPublish.length}</span></h3>
+              <ul>{toPublish.map((c) => <li key={c.id}><button className="textlink" onClick={() => setOpen(c)}>{carTitle(c, makeHe)}</button></li>)}</ul>
+            </section>
+          )}
+          {(plan.length > 0 || toPublish.length > 0) && (
+            <div className="plan__share">
+              <a className="btn btn--ghost btn--sm" href={`https://wa.me/?text=${encodeURIComponent(planText())}`} target="_blank" rel="noreferrer">שליחת התוכנית בוואטסאפ</a>
+              <button className="btn btn--ghost btn--sm" onClick={() => navigator.clipboard?.writeText(planText())}>העתקה</button>
+            </div>
+          )}
+          <p className="muted small">טיפ מהשטח: מתכננים את מחר כבר בערב. מתחילים מהמשימה שתופסת הכי הרבה זמן (טסט, צבע), ובדרך משאירים רכב אחר בשטיפה.</p>
+        </div>
+      )}
+
+      {open && (
+        <CarEditor
+          car={open === "new" ? null : open}
+          dealer={dealer}
+          leads={open === "new" ? 0 : leadCounts[open.id] ?? 0}
+          onClose={() => setOpen(null)}
+          onSaved={() => { setOpen(null); load(); }}
+          onPatch={(p) => { if (open !== "new") { patch(open.id, p); setOpen({ ...open, ...p }); } }}
+        />
+      )}
+    </div>
+  );
+}
