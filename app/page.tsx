@@ -29,7 +29,7 @@ function ago(iso: string, now: number): string {
 export default async function Home() {
   const pool = await getPool({ includeDemo: false });
   const now = new Date();
-  const deals = findDeals(pool, { privateOnly: true }, now);
+  const deals = findDeals(pool, {}, now);
   const day = deals.filter((d) => now.getTime() - new Date(seenAt(d.l)).getTime() < 86400000).length;
   const sorted = deals.map((d) => d.gross).sort((a, b) => a - b);
   const medianGross = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
@@ -60,7 +60,7 @@ export default async function Home() {
             </div>
             <div className="hero__trust">
               <div><strong className="num">{pool.length.toLocaleString("he-IL")}</strong><span>מודעות נסרקות עכשיו</span></div>
-              <div><strong className="num">{deals.length.toLocaleString("he-IL")}</strong><span>מתחת לשוק, ממוכרים פרטיים</span></div>
+              <div><strong className="num">{deals.length.toLocaleString("he-IL")}</strong><span>רכבים מתחת לשוק עכשיו</span></div>
               <div><strong className="num">{ils(medianGross)}</strong><span>רווח גולמי חציוני לעסקה</span></div>
             </div>
           </div>

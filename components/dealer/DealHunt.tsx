@@ -19,7 +19,7 @@ export interface BuyBox {
   regions?: Region[]; privateOnly?: boolean; minGapPct?: number; sort?: "profit" | "pct" | "new";
 }
 
-const DEFAULT: BuyBox = { privateOnly: true, minGapPct: 7, sort: "profit" };
+const DEFAULT: BuyBox = { privateOnly: false, minGapPct: 7, sort: "profit" };
 const VISIT_KEY = "automoto:dealer-last-visit";
 const YEARS = Array.from({ length: 25 }, (_, i) => new Date().getFullYear() - i);
 const n = (v: string) => { const x = parseInt(v.replace(/[^\d]/g, ""), 10); return Number.isFinite(x) && x > 0 ? x : undefined; };
