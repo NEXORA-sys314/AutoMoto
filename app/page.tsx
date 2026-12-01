@@ -5,6 +5,9 @@ import SearchPanel from "@/components/SearchPanel";
 import AlertsForm from "@/components/AlertsForm";
 import ChatWidget from "@/components/ChatWidget";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 import CarImage from "@/components/CarImage";
 import HeroChat from "@/components/HeroChat";
 import PersonalDeals from "@/components/PersonalDeals";

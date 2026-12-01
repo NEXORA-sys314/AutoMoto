@@ -11,7 +11,6 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   applicationName: SITE_NAME,
   keywords: ["רכב יד שנייה", "רכבים למכירה", "יד2 רכבים", "מחירון רכב", "שווי רכב", "מחשבון שווי רכב", "קניית רכב", "מכירת רכב", "רכב משומש"],
-  alternates: { canonical: "/" },
   openGraph: { type: "website", locale: "he_IL", siteName: SITE_NAME, url: SITE_URL, title: "AutoMoto — העסקה הבאה שלך על גלגלים", description: DESCRIPTION, images: [{ url: "/og.png", width: 1200, height: 630, alt: "AutoMoto" }] },
   twitter: { card: "summary_large_image", title: "AutoMoto — העסקה הבאה שלך על גלגלים", description: DESCRIPTION, images: ["/og.png"] },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
