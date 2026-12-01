@@ -5,7 +5,11 @@ import Finder from "@/components/Finder";
 import { prefsFromSearchParams } from "@/lib/query";
 import { CATEGORIES } from "@/lib/categories";
 
-export const metadata: Metadata = { title: "מציאת רכב — AutoMoto" };
+export const metadata: Metadata = {
+  title: "חיפוש רכב יד שנייה",
+  description: "חיפוש רכבים יד שנייה לפי יצרן, דגם, מחיר, שנתון וקילומטראז׳. כל רכב מדורג לפי ההתאמה אליכם ולפי הפער משווי השוק.",
+  alternates: { canonical: "/search" },
+};
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;

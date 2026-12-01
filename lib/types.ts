@@ -37,6 +37,12 @@ export interface Listing {
   priceHistory?: { at: string; price: number }[];
   /** When we first saw this listing. */
   firstSeen?: string;
+  color?: string;
+  /** Sold on AutoMoto by its owner: ownership checked against the vehicle license. */
+  verified?: boolean;
+  /** Seller contact, only for verified owner listings and only what the seller agreed to show. */
+  contact?: { name: string; phone?: string };
+  testValidUntil?: string;
 }
 
 export type Region = "center" | "sharon" | "jerusalem" | "north" | "haifa" | "south" | "shfela";

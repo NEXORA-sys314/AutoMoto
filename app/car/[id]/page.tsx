@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { SITE_URL, slug } from "@/lib/site";
 import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -13,7 +15,25 @@ import { BODY_HE, DEAL_HE, FUEL_HE, GEARBOX_HE, SOURCE_HE, ils, kmFmt, makeHe } 
 
 export const dynamic = "force-dynamic";
 
-export default async function CarPage({ params }: { params: Promise<{ id: string }> }) {
+type P = { params: Promise<{ id: string }> };
+
+export async function generateMetadata({ params }: P): Promise<Metadata> {
+  const { id } = await params;
+  const l = (await getPool()).find((x) => x.id === id);
+  if (!l) return { title: "הרכב לא נמצא", robots: { index: false } };
+  const name = `${makeHe(l.make)} ${l.model} ${l.year}`;
+  const bits = [l.hand ? `יד ${l.hand}` : null, l.km ? kmFmt(l.km) : null, l.gearbox ? GEARBOX_HE[l.gearbox] : null, l.city].filter(Boolean).join(", ");
+  const image = l.imageUrl ?? l.images?.[0];
+  return {
+    title: `${name} למכירה — ${ils(l.price)}`,
+    description: `${name} למכירה ב־${ils(l.price)}${bits ? `: ${bits}` : ""}. השוואה לשווי השוק, היסטוריית מחיר ורכבים דומים ב־AutoMoto.`,
+    alternates: { canonical: `/car/${l.id}` },
+    robots: l.id.startsWith("demo-") || l.id.startsWith("mine-") ? { index: false, follow: true } : undefined,
+    openGraph: { title: `${name} · ${ils(l.price)}`, ...(image ? { images: [{ url: image }] } : {}) },
+  };
+}
+
+export default async function CarPage({ params }: P) {
   const { id } = await params;
   const pool = await getPool();
   const l = pool.find((x) => x.id === id);
@@ -28,14 +48,24 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
   const specs: [string, string][] = [
     ["שנתון", String(l.year)], ["קילומטראז׳", kmFmt(l.km)], ["יד", l.hand ? String(l.hand) : "—"],
     ["הנעה", l.fuel ? FUEL_HE[l.fuel] : "—"], ["תיבת הילוכים", l.gearbox ? GEARBOX_HE[l.gearbox] : "—"], ["סוג", l.bodyType ? BODY_HE[l.bodyType] : "—"],
-    ["נפח מנוע", l.engineCc ? `${l.engineCc.toLocaleString("he-IL")} סמ״ק` : "—"], ["מיקום", l.city ?? "—"], ["מקור", SOURCE_HE[l.source]],
+    ["נפח מנוע", l.engineCc ? `${l.engineCc.toLocaleString("he-IL")} סמ״ק` : "—"], ["מיקום", l.city ?? "—"], ["מקור", l.verified ? "מוכר פרטי, בעלות מאומתת" : SOURCE_HE[l.source]],
+    ...(l.color ? [["צבע", l.color] as [string, string]] : []),
+    ...(l.testValidUntil ? [["טסט בתוקף עד", new Date(l.testValidUntil).toLocaleDateString("he-IL")] as [string, string]] : []),
   ];
   return (
     <>
       <Header solid />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+        "@context": "https://schema.org", "@type": "Car", name, brand: { "@type": "Brand", name: l.make }, model: l.model,
+        vehicleModelDate: String(l.year), ...(l.km ? { mileageFromOdometer: { "@type": "QuantitativeValue", value: l.km, unitCode: "KMT" } } : {}),
+        ...(l.fuel ? { fuelType: FUEL_HE[l.fuel] } : {}), ...(l.gearbox ? { vehicleTransmission: GEARBOX_HE[l.gearbox] } : {}),
+        ...(l.color ? { color: l.color } : {}), ...(l.hand ? { numberOfPreviousOwners: l.hand - 1 } : {}),
+        image: l.images?.length ? l.images.slice(0, 6) : l.imageUrl ? [l.imageUrl] : undefined, itemCondition: "https://schema.org/UsedCondition",
+        offers: { "@type": "Offer", price: l.price, priceCurrency: "ILS", availability: "https://schema.org/InStock", url: `${SITE_URL}/car/${l.id}`, ...(l.city ? { areaServed: l.city } : {}) },
+      }).replace(/</g, "\\u003c") }} />
       <div className="page-head">
         <div className="container">
-          <div className="crumbs-row"><BackButton /><div className="crumbs"><Link href="/">דף הבית</Link> / <Link href="/search">מציאת רכב</Link> / {name}</div></div>
+          <div className="crumbs-row"><BackButton /><div className="crumbs"><Link href="/">דף הבית</Link> / <Link href={`/cars/${slug(l.make)}`}>{makeHe(l.make)}</Link> / <Link href={`/cars/${slug(l.make)}/${slug(l.model)}`}>{l.model}</Link> / {l.year}</div></div>
           <h1>{name}</h1>
           <p>{[l.city, l.sellerType === "dealer" ? "סוחר" : l.sellerType === "private" ? "מוכר פרטי" : null, l.id.startsWith("y2-") || l.id.startsWith("fb-") ? `${l.id.startsWith("y2-") ? "ביד2" : "ב־Marketplace"} מאז ${new Date(l.firstSeen ?? l.postedAt).toLocaleDateString("he-IL")}` : `פורסם ב־${new Date(l.postedAt).toLocaleDateString("he-IL")}`].filter(Boolean).join(" · ")}</p>
         </div>
@@ -71,6 +101,7 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
           {l.description && !l.rawText && <p style={{ marginTop: 24, color: "var(--ink-2)" }}>{l.description}</p>}
         </div>
         <aside className="detail__card">
+          {l.verified && <div className="verified-badge">✓ בעלות מאומתת · נבדק מול רישיון הרכב ומשרד התחבורה</div>}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span className={`save-pill ${savePct >= 1 ? "" : "save-pill--neutral"}`}>{savePct >= 1 ? `${Math.round(savePct)}% מתחת לשוק` : DEAL_HE[s.dealRating]}</span>
           </div>
@@ -91,7 +122,7 @@ export default async function CarPage({ params }: { params: Promise<{ id: string
             {s.reasons.map((r) => <li key={r}><span className="ok">✓</span>{r}</li>)}
             {s.warnings.map((w) => <li key={w}><span className="warn">!</span>{w}</li>)}
           </ul>
-          <CarActions id={l.id} name={name} url={l.sourceUrl} via={l.id.startsWith("y2-") ? "יד2" : l.id.startsWith("fb-") ? "Marketplace" : l.id.startsWith("fz-") ? "freesbe" : l.id.startsWith("cw-") ? "carwiz" : undefined} />
+          <CarActions id={l.id} name={name} url={l.sourceUrl} contact={l.contact} via={l.id.startsWith("y2-") ? "יד2" : l.id.startsWith("fb-") ? "Marketplace" : l.id.startsWith("fz-") ? "freesbe" : l.id.startsWith("cw-") ? "carwiz" : undefined} />
         </aside>
       </div>
       {similar.length > 0 && (

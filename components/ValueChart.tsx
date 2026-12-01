@@ -19,7 +19,7 @@ export default function ValueChart({ points, mine, low, high }: {
   const pts = byKm ? withKm : points;
   const xv = (p: { km?: number; year: number }) => (byKm ? p.km ?? 0 : p.year);
 
-  const W = 680, H = 300, padT = 18, padB = 40, padL = 58, padR = 16;
+  const W = 680, H = 250, padT = 18, padB = 40, padL = 58, padR = 16;
   const xs = [...pts.map(xv), xv(mine)];
   const ys = [...pts.map((p) => p.price), mine.price, low, high];
   let x0 = Math.min(...xs), x1 = Math.max(...xs);

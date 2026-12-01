@@ -21,17 +21,24 @@ export default function Footer() {
             <h4>ניווט</h4>
             <ul>
               <li><Link href="/search">מציאת רכב</Link></li>
-              <li><Link href="/market">שווי רכב</Link></li>
+              <li><Link href="/cars">רכבים לפי יצרן</Link></li>
+              <li><Link href="/market">מחשבון שווי רכב</Link></li>
               <li><Link href="/sell">מכירת רכב</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h4>יצרנים פופולריים</h4>
+            <ul>
+              {[["toyota", "טויוטה"], ["hyundai", "יונדאי"], ["kia", "קיה"], ["mazda", "מאזדה"], ["skoda", "סקודה"], ["mitsubishi", "מיצובישי"]].map(([s, he]) => (
+                <li key={s}><Link href={`/cars/${s}`}>{he} יד שנייה</Link></li>
+              ))}
             </ul>
           </div>
           <div>
             <h4>על הפלטפורמה</h4>
             <ul>
-              <li><Link href="/market">מחירי שוק ומחשבון שווי</Link></li>
               <li><Link href="/#alerts">התראות על עסקאות</Link></li>
-              <li><Link href="/import">ייבוא מודעות מכל אתר</Link></li>
-              <li><Link href="/sell">הוספת מודעה מוואטסאפ</Link></li>
+              <li><Link href="/sell#import">ייבוא מודעות מכל אתר</Link></li>
             </ul>
           </div>
           <div>

@@ -27,7 +27,7 @@ export default function PersonalDeals() {
             <h2 id="mine-h">הרכבים שלך</h2>
             <p className="section__lead">{items.length} רכבים מהאתרים והקבוצות שלך, מדורגים לפי הפער משווי השוק.</p>
           </div>
-          <Link href="/import" className="link-arrow">לכל הרכבים שייבאתם <ArrowLeft /></Link>
+          <Link href="/sell#import" className="link-arrow">לכל הרכבים שייבאתם <ArrowLeft /></Link>
         </div>
         <div className="deals-grid">{scored.map((s) => <DealCard key={s.listing.id} s={s} />)}</div>
       </div>

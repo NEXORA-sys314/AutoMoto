@@ -10,7 +10,11 @@ import { makeModelIndex } from "@/lib/valuation";
 import { ils, makeHe } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "שווי רכב ומחירי שוק — AutoMoto" };
+export const metadata: Metadata = {
+  title: "מחשבון שווי רכב — כמה שווה הרכב שלך?",
+  description: "מחשבון שווי רכב חינמי: מזינים יצרן, דגם, שנה, קילומטראז׳ ויד ומקבלים מחיר פרסום מומלץ לפי רכבים דומים שמוצעים עכשיו למכירה, עם גרף שמראה איפה הרכב עומד ביחס לשוק.",
+  alternates: { canonical: "/market" },
+};
 
 export default async function MarketPage() {
   const pool = await getPool();
@@ -30,16 +34,16 @@ export default async function MarketPage() {
       <section className="section" style={{ paddingBlock: 40 }}>
         <div className="container"><ValueCalculator index={index} /></div>
       </section>
-      <section className="section section--navy">
+      <section className="section intel-section">
         <div className="container">
           <div className="section__head">
             <div>
               <span className="kicker">מודיעין שוק</span>
-              <h2>אנחנו יודעים כמה הרכב באמת שווה</h2>
-              <p className="section__lead">כל מודעה מושווית לרכבים דומים — אותו דגם, שנתון קרוב, תיקון לפי קילומטראז׳ וידיים — כדי לקבוע שווי שוק הוגן.</p>
+              <h2>מה קורה בשוק עכשיו</h2>
+              <p className="section__lead">כל מודעה מושווית לרכבים דומים: אותו דגם, שנתון קרוב, ותיקון לפי קילומטראז׳ וידיים.</p>
             </div>
           </div>
-          <div className="intel">
+          <div className="intel intel--light">
             <div className="intel__stats">
               <div className="stat">
                 <div className="stat__label">עסקאות אטרקטיביות שנמצאו השבוע</div>
@@ -61,7 +65,7 @@ export default async function MarketPage() {
               <div className="panel">
                 <h3>מחיר מבוקש מול שווי שוק</h3>
                 <p className="panel__sub">ממוצע לפי יצרן, בשקלים</p>
-                <MarketChart data={ins.chart} />
+                <MarketChart data={ins.chart} compact />
               </div>
               <div className="panel">
                 <h3>היצרנים עם ההזדמנויות הטובות ביותר</h3>

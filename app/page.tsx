@@ -4,6 +4,7 @@ import Footer from "@/components/Footer";
 import SearchPanel from "@/components/SearchPanel";
 import AlertsForm from "@/components/AlertsForm";
 import ChatWidget from "@/components/ChatWidget";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 import CarImage from "@/components/CarImage";
 import HeroChat from "@/components/HeroChat";
 import PersonalDeals from "@/components/PersonalDeals";
@@ -24,6 +25,11 @@ export default async function Home() {
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([
+        { "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url: SITE_URL, inLanguage: "he",
+          potentialAction: { "@type": "SearchAction", target: `${SITE_URL}/search?chat=1&q={search_term_string}`, "query-input": "required name=search_term_string" } },
+        { "@context": "https://schema.org", "@type": "Organization", name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/icon.svg` },
+      ]) }} />
       <Header />
 
       {/* Hero */}

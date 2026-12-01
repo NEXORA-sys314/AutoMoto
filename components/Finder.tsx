@@ -256,7 +256,7 @@ export default function Finder({ initialPrefs, initialSort = "best", initialChat
           <div className="results-bar">
             <div>
               <h2>{results ? `${results.length} רכבים נמצאו` : "מחפש…"}</h2>
-              <p className="muted" style={{ margin: 0, color: "var(--ink-3)", fontSize: 14 }}>מתוך {total} מודעות · <a href="/import" style={{ color: "var(--orange-ink)", fontWeight: 600 }}>ייבוא מודעות מכל אתר</a></p>
+              <p className="muted" style={{ margin: 0, color: "var(--ink-3)", fontSize: 14 }}>מתוך {total} מודעות · <a href="/sell#import" style={{ color: "var(--orange-ink)", fontWeight: 600 }}>ייבוא מודעות מכל אתר</a></p>
             </div>
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
               <label className="demo-toggle"><input type="checkbox" checked={showDemo} onChange={(e) => setShowDemo(e.target.checked)} /> כולל רכבי דמו</label>
@@ -282,7 +282,7 @@ export default function Finder({ initialPrefs, initialSort = "best", initialChat
             <h3>לא מצאנו רכב שעונה על כל הדרישות</h3>
             {showDemo
               ? <p>נסו להרחיב את טווח המחיר או השנתון, או ספרו לעוזר החכם מה חשוב לכם.</p>
-              : <p>מוצגים רק רכבים אמיתיים שייבאתם. <a href="/import" style={{ color: "var(--orange-ink)", fontWeight: 600 }}>ייבאו מודעות</a> מיד2, Marketplace או וואטסאפ, או הפעילו את רכבי הדמו.</p>}
+              : <p>מוצגים רק רכבים אמיתיים שייבאתם. <a href="/sell#import" style={{ color: "var(--orange-ink)", fontWeight: 600 }}>ייבאו מודעות</a> מיד2, Marketplace או וואטסאפ, או הפעילו את רכבי הדמו.</p>}
           </div>
         )}
         {related.length > 0 && (

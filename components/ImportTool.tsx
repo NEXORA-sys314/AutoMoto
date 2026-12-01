@@ -16,7 +16,7 @@ const PLATFORMS = [
 ];
 
 function bookmarkletCode(origin: string) {
-  return `javascript:(function(){var o='${origin}';var w=window.open(o+'/import?via=bookmark','automoto_import');if(!w){alert('יש לאפשר חלונות קופצים');return;}var m=document.querySelector('meta[property="og:image"]');var d={type:'automoto-import',url:location.href,title:document.title,image:m?m.content:'',text:document.body.innerText.slice(0,60000)};var n=0;var t=setInterval(function(){try{w.postMessage(d,o)}catch(e){}if(++n>40)clearInterval(t)},500);window.addEventListener('message',function(e){if(e.origin===o&&e.data==='automoto-ack')clearInterval(t)});})();`;
+  return `javascript:(function(){var o='${origin}';var w=window.open(o+'/sell?via=bookmark#import','automoto_import');if(!w){alert('יש לאפשר חלונות קופצים');return;}var m=document.querySelector('meta[property="og:image"]');var d={type:'automoto-import',url:location.href,title:document.title,image:m?m.content:'',text:document.body.innerText.slice(0,60000)};var n=0;var t=setInterval(function(){try{w.postMessage(d,o)}catch(e){}if(++n>40)clearInterval(t)},500);window.addEventListener('message',function(e){if(e.origin===o&&e.data==='automoto-ack')clearInterval(t)});})();`;
 }
 
 export default function ImportTool() {

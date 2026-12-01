@@ -1,7 +1,7 @@
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 
-export const metadata = { title: "תנאי שימוש — AutoMoto" };
+export const metadata = { title: "תנאי שימוש", alternates: { canonical: "/terms" } };
 
 export default function Page() {
   return (

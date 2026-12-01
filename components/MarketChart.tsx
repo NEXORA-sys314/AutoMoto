@@ -6,10 +6,10 @@ import { ils, makeHe } from "@/lib/i18n";
 const ASK = "var(--chart-asking)", MKT = "var(--chart-market)";
 
 /** Grouped bars: average market value vs average asking price, per manufacturer. */
-export default function MarketChart({ data }: { data: MakeInsight[] }) {
+export default function MarketChart({ data, compact = false }: { data: MakeInsight[]; compact?: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
   const [table, setTable] = useState(false);
-  const W = 640, H = 260, padT = 16, padB = 34, padX = 52;
+  const W = 640, H = compact ? 190 : 260, padT = 16, padB = 34, padX = 52;
   const max = Math.max(...data.map((d) => Math.max(d.avgAsking, d.avgMarket))) * 1.1;
   const step = Math.pow(10, Math.floor(Math.log10(max))) / 2;
   const ticks = Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step).filter((t, i, a) => a.length <= 6 || i % 2 === 0);

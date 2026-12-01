@@ -1,10 +1,21 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import SyncBoot from "@/components/SyncBoot";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
+
+const DESCRIPTION = "רכבים יד שנייה למכירה מיד2, Facebook Marketplace ומגרשים, במקום אחד. כל רכב מושווה לשווי השוק, עם מחשבון שווי רכב ועוזר חכם שמוצא לכם את העסקה הנכונה.";
 
 export const metadata: Metadata = {
-  title: "AutoMoto — העסקה הבאה שלך על גלגלים",
-  description: "עסקאות רכב מיד2, Facebook Marketplace וקבוצות וואטסאפ — מדורגות לפי שווי שוק, עם עוזר חכם שמוצא לכם את ההתאמה.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: "AutoMoto — רכבים יד שנייה למכירה, מושווים לשווי השוק", template: "%s | AutoMoto" },
+  description: DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: ["רכב יד שנייה", "רכבים למכירה", "יד2 רכבים", "מחירון רכב", "שווי רכב", "מחשבון שווי רכב", "קניית רכב", "מכירת רכב", "רכב משומש"],
+  alternates: { canonical: "/" },
+  openGraph: { type: "website", locale: "he_IL", siteName: SITE_NAME, url: SITE_URL, title: "AutoMoto — העסקה הבאה שלך על גלגלים", description: DESCRIPTION, images: [{ url: "/og.png", width: 1200, height: 630, alt: "AutoMoto" }] },
+  twitter: { card: "summary_large_image", title: "AutoMoto — העסקה הבאה שלך על גלגלים", description: DESCRIPTION, images: ["/og.png"] },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
+  formatDetection: { telephone: false },
 };
 export const viewport: Viewport = { themeColor: "#101C2C" };
 
