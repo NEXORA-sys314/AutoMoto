@@ -44,7 +44,11 @@ Listings come from SocialAPIs (`SOCIALAPIS_TOKEN`). Every 10 minutes, Supabase `
 
 ## Dealer sites (automatic)
 
-**Freesbe** (freesbe.com) is a dealer chain selling its own used cars. Every 10 minutes, `/api/sync/dealers` reads 4 of its public per-make and per-model listing pages, one every 3 seconds, as `AutoMotoBot`. The pages come from the sitemap, and the cars are embedded in each page. Its internal API is disallowed in its robots.txt and is never called. Listings get ids `fz-…` and link to the car's page on freesbe.com. Set `DEALER_SYNC=off` to stop.
+**Freesbe** (freesbe.com) is a dealer chain selling its own used cars. Every 10 minutes, `/api/sync/dealers` reads 4 of its public per-make and per-model listing pages, one every 3 seconds, as `AutoMotoBot`. The pages come from the sitemap, and the cars are embedded in each page. Its internal API is disallowed in its robots.txt and is never called. Listings get ids `fz-…` and link to the car's page on freesbe.com.
+
+**Carwiz** (carwiz.co.il) lists cars from agencies and dealer lots. `/api/sync/dealers?dealer=carwiz` goes through its make and model search pages, taken from the robots-allowed sitemap and followed by each search's further pages, at the same gentle pace. Listings get ids `cw-…` and link to Carwiz.
+
+Set `DEALER_SYNC=off` to stop all dealer syncs.
 
 ## Cross-device sync
 

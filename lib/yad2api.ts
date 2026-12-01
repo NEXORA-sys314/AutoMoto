@@ -63,6 +63,12 @@ function normalizeMake(m: unknown): string | undefined {
   return MAKE_ALIASES[he] ?? MAKE_ALIASES[he.replace(/['׳]/g, "'")] ?? he;
 }
 
+/** Hebrew (or English) make and model names -> the catalog's names where known. */
+export function hebrewMakeModel(make?: string, model?: string): { make?: string; model?: string } {
+  const mk = normalizeMake({ text: make });
+  return { make: mk, model: normalizeModel(mk, model) };
+}
+
 /** Map a Hebrew or English model name to the catalog's model name when we know it. */
 function normalizeModel(make: string | undefined, model: string | undefined): string | undefined {
   if (!model) return undefined;

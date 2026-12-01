@@ -38,7 +38,7 @@ export default function DealCard({ s, highlighted = false }: { s: ScoredListing;
         <div className="deal-card__title">
           <div>
             <h3><Link href={href} {...external} className="deal-card__title-link">{name}</Link></h3>
-            <div className="deal-card__meta">{[l.year, l.city, l.id.startsWith("y2-") ? "יד2" : l.id.startsWith("fb-") ? "Marketplace" : l.id.startsWith("fz-") ? "freesbe" : null].filter(Boolean).join(" · ")}</div>
+            <div className="deal-card__meta">{[l.year, l.city, l.id.startsWith("y2-") ? "יד2" : l.id.startsWith("fb-") ? "Marketplace" : l.id.startsWith("fz-") ? "freesbe" : l.id.startsWith("cw-") ? "carwiz" : null].filter(Boolean).join(" · ")}</div>
           </div>
         </div>
         <div className="specs-row">
