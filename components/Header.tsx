@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Logo, Menu, X } from "./Icons";
+import { useAccount } from "./useAccount";
 
 const LINKS: { href: string; label: string; badge?: string }[] = [
   { href: "/search", label: "מציאת רכב" },
@@ -22,6 +23,7 @@ export function Brand() {
 export default function Header({ solid = false }: { solid?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const { account } = useAccount();
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 24);
     on();
@@ -37,8 +39,14 @@ export default function Header({ solid = false }: { solid?: boolean }) {
         </nav>
         <div className="header__actions">
           <div className="header__auth">
-            <Link href="/login">התחברות</Link>
-            <Link href="/login?mode=register">הרשמה</Link>
+            {account ? (
+              <Link href="/account" className="header__user"><span className="header__avatar">{account.name.slice(0, 1)}</span>{account.name}</Link>
+            ) : (
+              <>
+                <Link href="/login">התחברות</Link>
+                <Link href="/login?mode=register">הרשמה</Link>
+              </>
+            )}
           </div>
           <Link href="/search" className="btn btn--primary btn--sm">מצאו לי עסקה</Link>
           <button className="menu-btn" aria-label={open ? "סגירת תפריט" : "פתיחת תפריט"} aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -49,7 +57,7 @@ export default function Header({ solid = false }: { solid?: boolean }) {
       {open && (
         <nav className="mobile-nav" aria-label="ניווט נייד" onClick={() => setOpen(false)}>
           {LINKS.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}
-          <Link href="/login">התחברות / הרשמה</Link>
+          {account ? <Link href="/account">החשבון שלי</Link> : <Link href="/login">התחברות / הרשמה</Link>}
         </nav>
       )}
     </header>
