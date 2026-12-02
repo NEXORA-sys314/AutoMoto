@@ -11,8 +11,8 @@
  * traced from the actual photo (rear, rear wheel, roofline, windshield, hood, front bumper,
  * front wheel, side skirt). floorY: the floor line in pixels, for the contour's reflection.
  *
- * The supplied photo had the headlights ON; car-off was made from that same photo by turning off
- * only the lenses and the headlight light on the floor (every other pixel identical).
+ * car-on is the owner's photo. car-off is that same photo with only the headlight and floor-light
+ * areas taken from the owner's headlights-off edit of it (soft mask), so nothing else changes at ignition.
  * If `available` is false the hero shows no vehicle (no illustrated fallback).
  */
 export const HERO_ASSET = {
