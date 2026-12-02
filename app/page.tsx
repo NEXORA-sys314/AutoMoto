@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import CarImage from "@/components/CarImage";
+import HeroIgnition, { IgnitionScript } from "@/components/HeroIgnition";
 import { Check } from "@/components/Icons";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { getPool } from "@/lib/pool";
@@ -46,16 +47,18 @@ export default async function Home() {
       ]) }} />
       <Header />
 
-      <section className="hero hero--dealer">
-        <div className="hero__media"><CarImage src={HERO_IMAGE} alt="" eager /></div>
-        <div className="container hero__in">
-          <div className="reveal">
-            <span className="eyebrow"><i /> סריקה חיה של יד2, Marketplace ומגרשים · מתעדכן כל כמה דקות</span>
-            <h1>הרכב הבא שתרוויחו עליו<br /><em>כבר עלה לאוויר.</em></h1>
-            <p className="hero__lead">AutoMoto סורקת כל יום אלפי מודעות מיד2, Marketplace ומגרשים, ומסמנת לכם רק את הרכבים שמתחת למחיר השוק, יחד עם המחיר המקסימלי לשלם כדי להרוויח. אתם מגיעים ראשונים, עם מספרים ביד.</p>
-            <div className="hero__ctas">
-              <Link href="/login?mode=register&role=dealer" className="btn btn--primary btn--lg">פתיחת חשבון סוחר</Link>
-              <Link href="/login?mode=register&role=dealer&demo=1" className="btn btn--ghost-light btn--lg">צפייה בהדמיה</Link>
+      <section className="hero hero--ign" suppressHydrationWarning>
+        <IgnitionScript />
+        <div className="container hero-ign__in">
+          <div className="hero-ign__copy">
+            <span className="hero-ign__eyebrow ign-t1" dir="ltr">BUILT FOR CAR DEALERS.</span>
+            <h1><span className="ign-t2">הבית של סוחרי הרכב.</span><em className="ign-t3">המנוע של העסק שלך.</em></h1>
+            <p className="hero__lead ign-t4">כל הכלים לסחור, לנהל ולצמוח. בפלטפורמה מקצועית אחת.</p>
+            <div className="ign-t5">
+              <div className="hero__ctas">
+                <Link href="/login?mode=register&role=dealer" className="btn btn--primary btn--lg">פתיחת חשבון סוחר</Link>
+                <Link href="/login?mode=register&role=dealer&demo=1" className="btn btn--ghost-light btn--lg">צפייה בהדמיה</Link>
+              </div>
             </div>
             <div className="hero__trust">
               <div><strong className="num">{pool.length.toLocaleString("he-IL")}</strong><span>מודעות נסרקות עכשיו</span></div>
@@ -63,8 +66,15 @@ export default async function Home() {
               <div><strong className="num">{ils(medianGross)}</strong><span>רווח גולמי חציוני לעסקה</span></div>
             </div>
           </div>
+          <div className="hero-ign__scene"><HeroIgnition /></div>
+        </div>
+      </section>
+
+      {/* Working tools right under the hero: the live deal and the four tools */}
+      <div className="container worktools">
+        <div className="worktools__panel">
           {top && (
-            <div className="reveal deal-peek" style={{ animationDelay: ".15s" }}>
+            <div className="deal-peek">
               <div className="deal-peek__head"><span className="tag tag--new">חדש</span><span>{ago(seenAt(top.l), now.getTime())}</span></div>
               <h3>{makeHe(top.l.make)} {top.l.model} {top.l.year}</h3>
               <p>{kmFmt(top.l.km)}{top.l.hand ? ` · יד ${top.l.hand}` : ""}{top.l.city ? ` · ${top.l.city}` : ""}</p>
@@ -76,8 +86,17 @@ export default async function Home() {
               <Link href="/dealer" className="btn btn--primary btn--block">לכל העסקאות</Link>
             </div>
           )}
+          <div className="worktools__tools">
+          <div className="worktools__head"><span className="kicker">מהקנייה ועד המכירה</span><h2>כל העסק במקום אחד</h2></div>
+          <div className="tools-grid tools-grid--compact">
+            <Link href="/dealer" className="tool-card"><span className="tool-card__ic">🎯</span><h3>ציד עסקאות</h3><p>רכבים מתחת לשווי, ממוינים לפי רווח. החיפוש שלכם נשמר, וכל רכב חדש מסומן.</p></Link>
+            <Link href="/dealer/calculator" className="tool-card"><span className="tool-card__ic">🧮</span><h3>מחשבון עסקה</h3><p>מחיר מכירה, פחות הכנה, פחות רווח, שווה המחיר המקסימלי לשלם. תוך שנייה.</p></Link>
+            <Link href="/dealer/inventory" className="tool-card"><span className="tool-card__ic">🔧</span><h3>מלאי והכנה</h3><p>מה כל רכב עוד צריך, תוכנית עבודה למחר, ורווח אמיתי בסוף כל עסקה.</p></Link>
+            <Link href="/dealer/leads" className="tool-card"><span className="tool-card__ic">📞</span><h3>פרסום ולידים</h3><p>פרסום באתר בלחיצה עם תג סוחר מאומת. כל פנייה נשמרת עם תזכורת לחזור.</p></Link>
+          </div>
+          </div>
         </div>
-      </section>
+      </div>
 
       {teaser.length > 1 && (
         <section className="section">
@@ -128,17 +147,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="section">
-        <div className="container">
-          <div className="section__head"><div><span className="kicker">מהקנייה ועד המכירה</span><h2>כל העסק במקום אחד</h2></div></div>
-          <div className="tools-grid">
-            <Link href="/dealer" className="tool-card"><span className="tool-card__ic">🎯</span><h3>ציד עסקאות</h3><p>רכבים מתחת לשווי, ממוינים לפי רווח. החיפוש שלכם נשמר, וכל רכב חדש מסומן.</p></Link>
-            <Link href="/dealer/calculator" className="tool-card"><span className="tool-card__ic">🧮</span><h3>מחשבון עסקה</h3><p>מחיר מכירה, פחות הכנה, פחות רווח, שווה המחיר המקסימלי לשלם. תוך שנייה.</p></Link>
-            <Link href="/dealer/inventory" className="tool-card"><span className="tool-card__ic">🔧</span><h3>מלאי והכנה</h3><p>מה כל רכב עוד צריך, תוכנית עבודה למחר, ורווח אמיתי בסוף כל עסקה.</p></Link>
-            <Link href="/dealer/leads" className="tool-card"><span className="tool-card__ic">📞</span><h3>פרסום ולידים</h3><p>פרסום באתר בלחיצה עם תג סוחר מאומת. כל פנייה נשמרת עם תזכורת לחזור.</p></Link>
-          </div>
-        </div>
-      </section>
+
 
       <section className="section section--soft">
         <div className="container side-doors">

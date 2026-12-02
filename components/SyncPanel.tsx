@@ -30,7 +30,7 @@ export default function SyncPanel() {
 
   useEffect(() => {
     if (!link) { setQr(""); return; }
-    QRCode.toString(link, { type: "svg", margin: 1, width: 168, color: { dark: "#101c2c", light: "#ffffff" } }).then(setQr).catch(() => setQr(""));
+    QRCode.toString(link, { type: "svg", margin: 1, width: 168, color: { dark: "#0B0D10", light: "#ffffff" } }).then(setQr).catch(() => setQr(""));
   }, [link]);
 
   async function copy() {
