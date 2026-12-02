@@ -1567,3 +1567,42 @@ h1, h2, h3 { letter-spacing: -.015em; }
 /* While the story is pinned, the site header steps aside so the white stage is full screen */
 .header { transition: transform .35s var(--ease), background .3s var(--ease), box-shadow .3s var(--ease); }
 html.st-active .header { transform: translateY(-100%); }
+
+/* Story scene 9: closing CTA */
+.st-ombre { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; visibility: hidden; background: linear-gradient(to left, #cfd0d3 0%, #e4e5e7 20%, #f6f6f7 38%, #fff 50%); }
+.st-final { position: absolute; z-index: 3; top: 0; bottom: 0; left: 0; width: 50%; display: grid; align-items: center; padding: var(--st-top) 5vw; direction: rtl; text-align: right; visibility: hidden; opacity: 0; pointer-events: none; }
+.st-final__in { justify-self: center; display: grid; justify-items: start; }
+.st-final__kicker { color: var(--st-acc); font-size: clamp(20px, 1.9vw, 30px); font-weight: 700; letter-spacing: -.01em; }
+.st-final h2 { margin: 10px 0 0; font-size: clamp(56px, 7.2vw, 124px); line-height: .98; font-weight: 800; letter-spacing: -.04em; color: #0d0d0d; }
+.st-final h2 span { display: block; }
+.st-final__cta { margin-top: clamp(26px, 4vh, 44px); display: inline-flex; align-items: center; gap: 14px; background: var(--st-acc); color: #fff; border-radius: 14px; padding: 18px 30px; font-size: clamp(17px, 1.35vw, 21px); font-weight: 700; text-decoration: none; box-shadow: 0 16px 40px rgba(255, 121, 0, .28); pointer-events: auto; transition: background .2s, box-shadow .2s; }
+.st-final__cta:hover { background: #ec6d00; box-shadow: 0 18px 44px rgba(255, 121, 0, .36); }
+.st-final__cta svg { width: 24px; height: 24px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 760px) {
+  .st-final { width: 100%; padding-inline: 24px; }
+  .st-final h2 { font-size: 60px; }
+}
+
+/* Signed-in work pages: one navigation, a fixed sidebar on the right (RTL start). The top bar steps aside. */
+:root { --side-w: 248px; }
+.side { display: none; }
+@media (min-width: 1025px) {
+  html.has-side body { padding-right: var(--side-w); }
+  html.has-side .header { display: none; }
+  html.has-side .dealer-nav { display: none; }
+  .side { display: flex; flex-direction: column; position: fixed; z-index: 60; top: 0; bottom: 0; right: 0; width: var(--side-w); background: var(--navy); color: #fff; padding: 22px 14px 18px; gap: 6px; border-left: 1px solid rgba(255,255,255,.06); }
+  .side__brand { padding: 0 10px 18px; }
+  .side__brand .brand { color: #fff; }
+  .side__who { margin: 0 4px 14px; padding: 12px 12px; border-radius: 12px; background: rgba(255,255,255,.05); display: grid; gap: 4px; font-size: 14px; }
+  .side__who strong { font-weight: 700; }
+  .side__ok { font-size: 12px; color: #9fd8b5; }
+  .side__pending { font-size: 12px; color: #ffc48a; }
+  .side__nav { display: grid; gap: 2px; }
+  .side__nav a, .side__me { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; color: #c5cad3; font-weight: 600; font-size: 15px; text-decoration: none; transition: background .15s, color .15s; }
+  .side__nav a:hover, .side__me:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .side__nav a.on, .side__me.on { background: rgba(255,255,255,.09); color: #fff; box-shadow: inset -3px 0 0 var(--orange); }
+  .side__ic { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .side__nav a.on .side__ic { stroke: var(--orange); }
+  .side__me { margin-top: auto; border-top: 1px solid rgba(255,255,255,.08); border-radius: 0 0 10px 10px; padding-top: 16px; }
+  .side__me small { display: block; font-size: 12px; font-weight: 500; color: #8a909a; }
+}

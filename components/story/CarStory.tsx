@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useAccount } from "@/components/useAccount";
 
 /**
  * AutoMoto story: one persistent WebGL canvas, one GLB (Audi A7 55 TFSI) loaded once, one GSAP
@@ -117,6 +119,9 @@ export default function CarStory() {
   const canvasBox = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
   const [loaded, setLoaded] = useState(false);
+  const { account } = useAccount();
+  // Closing CTA: dealers go straight to deal hunting (where a new deal starts); everyone else signs up first.
+  const ctaHref = account ? "/dealer" : "/login?mode=register&role=dealer&next=/dealer";
 
   useEffect(() => {
     let disposed = false;
@@ -199,6 +204,17 @@ export default function CarStory() {
       const w = size.x * s;
       shadow.scale.set(w * 1.55, 4.6 * 1.22, 1);
 
+      // Wheels (rims + tyres) for the closing drive-off: each spins about the axle through its own centre.
+      car.updateMatrixWorld(true);
+      const wheels: { o: { quaternion: InstanceType<typeof THREE.Quaternion> }; q0: InstanceType<typeof THREE.Quaternion> }[] = [];
+      let wheelR = 0.34;
+      model.traverse((o) => {
+        if (!/wheel/i.test(o.name)) return;
+        wheels.push({ o, q0: o.quaternion.clone() });
+        if (/tyre/i.test(o.name)) wheelR = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).y / 2;
+      });
+      const axle = new THREE.Vector3(1, 0, 0), spin = new THREE.Quaternion();
+
       // Silhouette support points: for many directions, the model vertex furthest along it. Projecting
       // these gives the car's exact on-screen bounds, used to fit it inside the free zone every frame.
       const v = new THREE.Vector3();
@@ -231,7 +247,7 @@ export default function CarStory() {
       const shot = root.querySelector<HTMLCanvasElement>(".st-shot")!;
 
       // Scroll-driven state: p = scene position (0..7), rail = carousel progress (0..1).
-      const st = { p: 0, rail: 0 };
+      const st = { p: 0, rail: 0, exit: 0 };
       const up0 = new THREE.Vector3(0, 1, 0), up1 = new THREE.Vector3(0, 0, -1);
       const target = new THREE.Vector3(), dir = new THREE.Vector3();
       let W = 1, H = 1, dist = 12;
@@ -328,9 +344,20 @@ export default function CarStory() {
         car.visible = live;
         shot.style.visibility = live ? "hidden" : "visible";
         if (!live) { renderer.clear(); return; }
+        car.position.set(0, 0, 0);
         place(pose(POSES[i0], POSES[i0 + 1], f), zone);
+        // Closing: the camera stays put and the car drives forward (front down) until it has left the screen.
+        let drive = 0;
+        if (st.exit > 0) {
+          const pxPerUnit = (carBox.y1 - carBox.y0) / 4.6;
+          drive = st.exit * ((H - carBox.y0) / Math.max(1, pxPerUnit) * 1.15 + 0.8);
+          const yaw = car.rotation.y;
+          car.position.set(Math.sin(yaw) * drive, 0, Math.cos(yaw) * drive);
+        }
+        spin.setFromAxisAngle(axle, drive / wheelR);
+        for (const wh of wheels) wh.o.quaternion.multiplyQuaternions(spin, wh.q0);
         renderer.render(scene, camera);
-        (window as unknown as { __st?: object }).__st = { car: carBox, zone, p: st.p };
+        (window as unknown as { __st?: object }).__st = { car: carBox, zone, p: st.p, exit: st.exit, dur: tl.duration() };
 
         // Preparation labels: above / below the car (never over it), pointing at their spot.
         if (st.p > 4.3 && st.p < 5.7) {
@@ -383,7 +410,20 @@ export default function CarStory() {
       });
       tl.to(sides, { autoAlpha: 0, duration: 0.35, ease: "power2.in" }, T(1) - MOVE - 0.1);
       tl.to(picked, { autoAlpha: 0, duration: 0.35 }, T(1) - MOVE + 0.15);
-      tl.to({}, { duration: 0.6 }, T(SCENES - 1)); // hold on the last scene before the pin releases
+
+      // Closing: the last copy leaves, the Audi drives off the bottom of the screen, a soft grey ombré rises
+      // on the right and the CTA builds up line by line in the space the car leaves behind.
+      const C = T(SCENES - 1) + 0.6;
+      const last = sceneEls[SCENES - 1];
+      tl.to(last.querySelectorAll(".st-in"), { autoAlpha: 0, x: -30, duration: 0.3, stagger: 0.03, ease: "power2.in" }, C);
+      tl.to(last, { autoAlpha: 0, duration: 0.01 }, C + 0.45);
+      tl.to(root.querySelector(".st-steps"), { autoAlpha: 0, y: 16, duration: 0.35, ease: "power2.in" }, C);
+      tl.to(st, { exit: 1, duration: 1.5, ease: "power2.in" }, C + 0.1);
+      tl.fromTo(root.querySelector(".st-ombre"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.1, ease: "power1.inOut" }, C + 0.2);
+      // Each line arrives just after the rear of the car has passed below it.
+      tl.fromTo(root.querySelector(".st-final"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.01 }, C + 1.0);
+      tl.fromTo(root.querySelectorAll(".st-fin"), { autoAlpha: 0, x: 40, y: 14 }, { autoAlpha: 1, x: 0, y: 0, duration: 0.36, stagger: 0.14, ease: "power3.out" }, C + 1.05);
+      tl.to({}, { duration: 0.5 }, C + 1.9); // hold the finished CTA before the pin releases
 
       const trigger = ScrollTrigger.create({
         trigger: section.current,
@@ -434,6 +474,7 @@ export default function CarStory() {
   return (
     <section ref={section} className="st" aria-label="מהעסקה ועד הרווח: המסלול ב־AutoMoto">
       <div ref={stage} className="st-stage">
+        <div className="st-ombre" aria-hidden />
         <div className="st-brand">Auto<b>Moto</b></div>
 
         {/* Scene 1: listings carousel (behind the canvas) */}
@@ -566,6 +607,15 @@ export default function CarStory() {
             </ul>
           </div>
           <div className="st-zone" />
+        </div>
+
+        {/* Scene 9: closing CTA, in the left half where the car drove off */}
+        <div className="st-final">
+          <div className="st-final__in">
+            <span className="st-final__kicker st-fin">עכשיו תורך.</span>
+            <h2><span className="st-fin">קח את ההגה</span><span className="st-fin">לידיים.</span></h2>
+            <Link href={ctaHref} className="st-final__cta st-fin">לעסקה הראשונה שלי<svg viewBox="0 0 24 24" aria-hidden><path d="M19 12H5M11 18l-6-6 6-6" /></svg></Link>
+          </div>
         </div>
 
         <ol className="st-steps" aria-label="שלבי המסלול">

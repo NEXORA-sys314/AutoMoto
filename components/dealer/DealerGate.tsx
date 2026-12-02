@@ -1,27 +1,16 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import DealerApply from "./DealerApply";
 import { useDealer, type Dealer } from "./useDealer";
 
-const TABS = [
-  { href: "/dealer", label: "ציד עסקאות" },
-  { href: "/dealer/calculator", label: "מחשבון עסקה" },
-  { href: "/dealer/inventory", label: "מלאי" },
-  { href: "/dealer/leads", label: "לידים" },
-];
-
+/** Who is signed in (business + status). Navigation lives in one place only: the sidebar / top bar. */
 export function DealerNav({ dealer }: { dealer: Dealer }) {
-  const path = usePathname();
   return (
     <div className="dealer-nav">
       <div className="dealer-nav__who">
         {dealer.is_demo ? <span className="role-badge role-badge--demo">חשבון הדמיה</span> : <span className="role-badge role-badge--dealer">סוחר מאומת ✓</span>}
         <strong>{dealer.business_name}</strong>
       </div>
-      <nav className="dealer-nav__tabs" aria-label="כלי הסוחרים">
-        {TABS.map((t) => <Link key={t.href} href={t.href} className={path === t.href ? "on" : ""} aria-current={path === t.href ? "page" : undefined}>{t.label}</Link>)}
-      </nav>
     </div>
   );
 }
