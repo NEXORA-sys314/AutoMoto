@@ -1155,3 +1155,11 @@ button { cursor: pointer; }
   .dealer-nav__tabs { width: 100%; overflow-x: auto; scrollbar-width: none; }
   .dealer-nav__tabs a { padding: 8px 12px; font-size: 14px; flex: 1; text-align: center; }
 }
+
+/* Header: links spread evenly across the bar; dealer area highlighted in orange inside the bar */
+.header__in .nav { flex: 1; justify-content: space-evenly; gap: 0; }
+.nav a.nav__accent { color: var(--orange); font-weight: 700; }
+.nav a.nav__accent:hover { color: #ff9a5e; background: rgba(244,122,53,.12); }
+.mobile-nav a.nav__accent { color: var(--orange); font-weight: 700; }
+.header__actions { margin-inline-start: 0; padding-inline-start: 12px; }
+@media (max-width: 960px) { .header__actions { margin-inline-start: auto; } }
