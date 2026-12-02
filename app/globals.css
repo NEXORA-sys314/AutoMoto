@@ -1378,3 +1378,11 @@ h1, h2, h3 { letter-spacing: -.015em; }
   }
 }
 @media (max-width: 640px) { .hero--ign:has(.ign--photo) h1 { font-size: clamp(26px, 7.6vw, 36px); } }
+
+/* Ignition v2: a single short neon highlight runs once around the car, slower, then the lights come on */
+.ign-comet { stroke-dashoffset: var(--from); }
+[data-ign="play"] .ign-contour { animation: ignShow 1ms linear .4s both, ignHide .3s ease-out 4.45s forwards; }
+[data-ign="play"] .ign-comet { animation: ignComet 4.2s cubic-bezier(.42, .12, .58, .88) .4s both; }
+[data-ign="play"] .ign-head { animation: ignOn 1s ease-out 4.5s both; }
+@keyframes ignComet { from { stroke-dashoffset: var(--from); } to { stroke-dashoffset: var(--to); } }
+@media (prefers-reduced-motion: reduce) { [data-ign] .ign-comet { animation: none !important; } }

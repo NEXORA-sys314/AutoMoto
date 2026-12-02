@@ -8,8 +8,8 @@ import { HERO_ASSET as A } from "@/lib/heroAsset";
  *   2+3. car-on photo (headlights on + their floor reflections), cross-faded in at ignition
  *   4. orange contour (SVG path traced from the photo)   5. its reflection on the glossy floor
  *
- * Sequence (CSS, see .ign in globals.css): 0–300ms still, 300–1800ms contour traces the silhouette,
- * 1800–2300ms headlights and their reflections come on together, 2300–2900ms contour fades, then stable.
+ * Sequence (CSS, see .ign in globals.css): 0–400ms still, 400–4600ms one short neon highlight travels once
+ * around the silhouette at an even pace, 4500–5500ms headlights and their floor reflections come on together, then stable.
  * Runs once per browser session; reduced motion or a repeat visit shows the final state at once.
  */
 
@@ -21,11 +21,23 @@ export function IgnitionScript() {
 
 const SIZES = "(max-width: 960px) 100vw, 80vw";
 
+// One short neon highlight travels once around the silhouette (no full outline is left behind):
+// a faint long tail, a bright orange body and a hot white-orange head, all ending at the same point.
+const COMET = [
+  // widths in photo pixels (the photo is drawn at ~0.6–0.8 scale on desktop)
+  { cls: "ign-c3", L: 0.17, color: "#FF6A00", width: 15, opacity: 0.42 },
+  { cls: "ign-c2", L: 0.09, color: "#FF8A1A", width: 7.5, opacity: 1 },
+  { cls: "ign-c1", L: 0.04, color: "#FFF4E6", width: 3.8, opacity: 1 },
+];
+
 function Contour() {
   return (
     <>
-      <path className="ign-trail" d={A.contour} pathLength={1} fill="none" stroke="#FF7800" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      <path className="ign-lead" d={A.contour} pathLength={1} fill="none" stroke="#FFD2A6" strokeWidth="4.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      {COMET.map((c) => (
+        <path key={c.cls} className={`ign-comet ${c.cls}`} d={A.contour} pathLength={1} fill="none"
+          stroke={c.color} strokeWidth={c.width} strokeOpacity={c.opacity} strokeLinecap="round" strokeLinejoin="round"
+          strokeDasharray={`${c.L} 3`} style={{ ["--from" as string]: c.L, ["--to" as string]: +(c.L - 1.17).toFixed(3) }} />
+      ))}
     </>
   );
 }
@@ -41,9 +53,10 @@ export default function HeroIgnition() {
         <svg className="ign-overlay" viewBox={`0 0 ${A.width} ${A.height}`} preserveAspectRatio="xMidYMid meet" aria-hidden>
           <defs>
             <filter id="ign-refl-blur" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="5" /></filter>
-            <filter id="ign-glow" x="-10%" y="-20%" width="120%" height="140%">
-              <feGaussianBlur stdDeviation="4" result="b" />
-              <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+            <filter id="ign-glow" x="-15%" y="-25%" width="130%" height="150%">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="3" result="b1" />
+              <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="b2" />
+              <feMerge><feMergeNode in="b2" /><feMergeNode in="b2" /><feMergeNode in="b1" /><feMergeNode in="SourceGraphic" /></feMerge>
             </filter>
             {A.floorY > 0 && (
               <>
