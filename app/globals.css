@@ -1532,7 +1532,7 @@ h1, h2, h3 { letter-spacing: -.015em; }
   .st-list li, .st-rows li { font-size: 15px; padding: 10px 14px; }
 }
 @media (max-width: 760px) {
-  .st { --st-top: 54px; --st-bot: calc(3vh + 34px); }
+  .st { --st-top: 54px; --st-bot: calc(2.5vh + 60px); }
   .st-brand { font-size: 20px; top: 14px; }
   .st-grid, .st-grid--r, .st-grid--l { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "zone" "copy"; padding-inline: 18px; row-gap: 10px; }
   .st-copy { align-self: end; gap: 8px; }
