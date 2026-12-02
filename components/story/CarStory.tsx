@@ -93,7 +93,6 @@ export default function CarStory() {
       const THREE = await import("three");
       const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
       const { MeshoptDecoder } = await import("three/examples/jsm/libs/meshopt_decoder.module.js");
-      const { RoomEnvironment } = await import("three/examples/jsm/environments/RoomEnvironment.js");
       const { gsap } = await import("gsap");
       const { ScrollTrigger } = await import("gsap/ScrollTrigger");
       if (disposed || !canvasBox.current || !section.current || !stage.current) return;
@@ -104,17 +103,32 @@ export default function CarStory() {
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, mobile() ? 1.5 : 2));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.05;
+      renderer.toneMapping = THREE.AgXToneMapping;
+      renderer.toneMappingExposure = 1.1;
       renderer.setClearColor(0xffffff, 0);
       box.appendChild(renderer.domElement);
 
       const scene = new THREE.Scene();
       const pmrem = new THREE.PMREMGenerator(renderer);
-      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      const key = new THREE.DirectionalLight(0xffffff, 1.6);
-      key.position.set(4, 8, 6);
-      scene.add(key, new THREE.AmbientLight(0xffffff, 0.35));
+      // Photo-studio lighting: a dark room with softboxes, so the black paint gets deep tones and crisp
+      // highlights (the look of the reference renders) instead of a flat, washed-out grey.
+      const studio = new THREE.Scene();
+      const room = new THREE.Mesh(new THREE.BoxGeometry(40, 20, 40), new THREE.MeshBasicMaterial({ color: 0x2a2a2c, side: THREE.BackSide }));
+      room.position.y = 6;
+      studio.add(room);
+      const softbox = (w: number, h: number, x: number, y: number, z: number, rx: number, ry: number, k: number) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k), side: THREE.DoubleSide }));
+        m.position.set(x, y, z); m.rotation.set(rx, ry, 0); studio.add(m);
+      };
+      softbox(16, 4, 0, 14, 0, Math.PI / 2, 0, 6);        // long overhead softbox
+      softbox(3, 10, -14, 5, 2, 0, Math.PI / 2, 3.5);     // left strip
+      softbox(3, 10, 14, 5, -2, 0, -Math.PI / 2, 3.5);    // right strip
+      softbox(18, 3, 0, 3, 16, 0, Math.PI, 2.2);          // front fill
+      softbox(18, 3, 0, 3, -16, 0, 0, 1.6);               // back fill
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ color: 0xf2f2f2 }));
+      floor.rotation.x = -Math.PI / 2;
+      studio.add(floor);
+      scene.environment = pmrem.fromScene(studio, 0.02).texture;
 
       const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
       const car = new THREE.Group();
@@ -137,7 +151,8 @@ export default function CarStory() {
       // Load the model once and normalise it: centred, wheels on y = 0, 4.6 units long.
       const loader = new GLTFLoader();
       loader.setMeshoptDecoder(MeshoptDecoder);
-      const gltf = await loader.loadAsync("/models/audi-a7.glb");
+      // Full geometry everywhere; 2K textures on desktop, 1K on phones (faster download).
+      const gltf = await loader.loadAsync(mobile() ? "/models/audi-a7-m.glb" : "/models/audi-a7.glb");
       if (disposed) return;
       const model = gltf.scene;
       const bb = new THREE.Box3().setFromObject(model);
@@ -147,7 +162,7 @@ export default function CarStory() {
       const bb2 = new THREE.Box3().setFromObject(model);
       const c2 = bb2.getCenter(new THREE.Vector3());
       model.position.sub(new THREE.Vector3(c2.x, bb2.min.y, c2.z));
-      model.traverse((o) => { const m = (o as unknown as { material?: { envMapIntensity?: number } }).material; if (m && "envMapIntensity" in m) m.envMapIntensity = 1.15; });
+      model.traverse((o) => { const m = (o as unknown as { material?: { envMapIntensity?: number } }).material; if (m && "envMapIntensity" in m) m.envMapIntensity = 1; });
       car.add(model);
       const w = size.x * s;
       shadow.scale.set(w * 1.55, 4.6 * 1.22, 1);
