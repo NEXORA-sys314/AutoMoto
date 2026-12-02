@@ -1606,3 +1606,47 @@ html.st-active .header { transform: translateY(-100%); }
   .side__me { margin-top: auto; border-top: 1px solid rgba(255,255,255,.08); border-radius: 0 0 10px 10px; padding-top: 16px; }
   .side__me small { display: block; font-size: 12px; font-weight: 500; color: #8a909a; }
 }
+
+/* ===== Hero v2: centred copy over a cinematic front view (reference mockup) ===== */
+.hero2 { position: relative; isolation: isolate; overflow: hidden; color: #fff; min-height: 100vh; min-height: 100svh;
+  margin-top: calc(var(--header-h) * -1); background: linear-gradient(180deg, #08080a 0%, #0a0a0b 40%, #0b0b0c 100%); }
+/* The car: full width (wider on phones), anchored to the bottom so the screen edge crops it below the headlights */
+.hero2 { --car-w: max(100vw, 100%); }
+.hero2__car { position: absolute; z-index: 0; left: 50%; bottom: 0; width: var(--car-w); transform: translateX(-50%); aspect-ratio: 1671 / 941;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%); mask-image: linear-gradient(180deg, transparent 0%, #000 14%); }
+.hero2__photo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+/* Soft hand-off into the white section below (no hard horizontal edge) */
+.hero2::after { content: ""; position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: clamp(14px, 2.4vh, 24px); pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.55) 70%, #fff 100%); }
+.hero2__copy { position: relative; z-index: 2; display: grid; justify-items: center; text-align: center; padding: calc(var(--header-h) + clamp(10px, 2.4svh, 30px)) 20px 0; }
+.hero2__logo { font-family: "Inter", "Heebo", sans-serif; font-weight: 800; font-size: clamp(24px, min(2.6vw, 4.6svh), 44px); letter-spacing: -.01em; line-height: 1; color: #fff; transform: skewX(-9deg); }
+.hero2__logo b { color: var(--st-acc, #FF7900); font-weight: 800; }
+.hero2__eyebrow { margin: clamp(22px, 5.5svh, 56px) 0 0; font-family: "Inter", sans-serif; font-weight: 400; font-size: clamp(11px, min(1.05vw, 1.9svh), 16px); letter-spacing: .32em; color: rgba(255,255,255,.86); display: inline-flex; align-items: center; gap: 1.1em; }
+.hero2__eyebrow i { font-style: normal; color: #FF7900; font-size: 1.7em; font-weight: 500; letter-spacing: 0; line-height: 1; transform: skewX(-6deg); }
+.hero2 h1 { margin: clamp(12px, 2.6svh, 28px) 0 0; font-family: "Heebo", sans-serif; font-size: clamp(34px, min(5.3vw, 8.4svh), 92px); line-height: 1.04; letter-spacing: -.02em; color: #fff; }
+.hero2 h1 span { display: block; white-space: nowrap; }
+.hero2 h1 span:first-child { font-weight: 400; }
+.hero2__accent { color: #FF7900; font-weight: 600; }
+.hero2__pts { list-style: none; margin: clamp(14px, 3svh, 30px) 0 0; padding: 0; display: flex; align-items: center; justify-content: center; font-family: "Heebo", sans-serif; font-weight: 300; font-size: clamp(14px, min(1.45vw, 2.5svh), 22px); color: rgba(255,255,255,.78); letter-spacing: .01em; }
+.hero2__pts li + li::before { content: ""; display: inline-block; width: 1px; height: 1.05em; margin: 0 clamp(16px, 2.4vw, 40px); background: #FF7900; vertical-align: -.15em; opacity: .9; }
+/* Headlights: off at first, then on (and they stay on). The lit photo carries its own light spill. */
+[data-ign="play"] .hero2__lit { animation: hero2On 1.15s cubic-bezier(.3,.1,.2,1) 1.5s both; }
+@keyframes hero2On { 0% { opacity: 0; } 12% { opacity: .55; } 20% { opacity: .25; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hero2__lit { animation: none !important; opacity: 1 !important; } }
+/* The hero shows the logo centred; the bar's own logo returns once the page scrolls */
+body:has(.hero2) .header:not(.header--scrolled) .brand { opacity: 0; pointer-events: none; }
+.header .brand { transition: opacity .3s; }
+/* Portrait screens: the car stays wide enough to show both headlights, and the copy centres in the space above its roof */
+@media (orientation: portrait) {
+  .hero2 { --car-w: 112vw; display: flex; flex-direction: column; }
+  .hero2__copy { flex: 1; align-content: center; padding-bottom: calc(var(--car-w) * .563 * .5); }
+}
+@media (max-width: 600px) {
+  .hero2 { --car-w: 122vw; }
+  .hero2::after { height: 8px; }
+  .hero2__eyebrow { letter-spacing: .2em; font-size: 10px; margin-top: 26px; }
+  .hero2 h1 { font-size: clamp(30px, 9.2vw, 44px); }
+  .hero2 h1 span { white-space: normal; }
+  .hero2__pts { font-size: 14px; }
+  .hero2__pts li + li::before { margin: 0 12px; }
+}
