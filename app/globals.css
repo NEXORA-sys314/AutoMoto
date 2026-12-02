@@ -1337,3 +1337,44 @@ h1, h2, h3 { letter-spacing: -.015em; }
 .hero-ign__scene:empty { display: none; }
 .hero-ign__in:has(.hero-ign__scene:empty) { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 640px) { .ign--photo .ign-overlay g[filter] { filter: none; } }
+
+/* Photographic hero: the photo fills the left of the hero and fades into the dark on the right,
+   where the Hebrew copy sits (as in the approved reference). */
+.hero--ign:has(.ign--photo) { background: #0B0D10; }
+.hero--ign:has(.ign--photo)::before { display: none; }
+.hero--ign:has(.ign--photo)::after { display: none; }
+.hero--ign:has(.ign--photo) .hero-ign__in { grid-template-columns: minmax(0, 1fr); min-height: clamp(540px, 45vw, 720px); padding-block: 56px 112px; align-items: center; }
+.hero--ign:has(.ign--photo) .hero-ign__copy { justify-self: start; width: min(560px, 42%); }
+.hero--ign .hero-ign__scene:has(.ign--photo) {
+  position: absolute; z-index: 0; left: 0; bottom: 0; width: min(82%, 1420px); margin: 0;
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 64%, transparent 97%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 64%, transparent 97%);
+}
+.hero-ign__scene:has(.ign--photo)::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, #0B0D10 0%, rgba(11,13,16,0) 16%, rgba(11,13,16,0) 78%, rgba(11,13,16,.55) 100%); }
+.hero--ign:has(.ign--photo) .hero__trust { border-top-color: rgba(255,255,255,.1); }
+@media (max-width: 1100px) {
+  .hero--ign:has(.ign--photo) .hero-ign__copy { width: min(520px, 48%); }
+  .hero--ign .hero-ign__scene:has(.ign--photo) { width: 92%; }
+}
+@media (max-width: 960px) {
+  .hero--ign:has(.ign--photo) .hero-ign__in { min-height: 0; padding-block: 28px 88px; gap: 16px; }
+  .hero--ign:has(.ign--photo) .hero-ign__copy { width: auto; }
+  .hero--ign .hero-ign__scene:has(.ign--photo) { position: relative; width: auto; margin-inline: -16px; -webkit-mask-image: none; mask-image: none; order: -1; }
+}
+/* Keep the approved headline on two lines next to the photo */
+.hero--ign:has(.ign--photo) .hero-ign__copy { width: min(660px, 47%); }
+.hero--ign:has(.ign--photo) h1 { font-size: clamp(32px, 3.9vw, 58px); }
+.hero--ign:has(.ign--photo) h1 span, .hero--ign:has(.ign--photo) h1 em { white-space: nowrap; }
+@media (max-width: 1100px) { .hero--ign:has(.ign--photo) .hero-ign__copy { width: min(560px, 52%); } .hero--ign:has(.ign--photo) h1 { font-size: clamp(28px, 4.2vw, 44px); } }
+@media (max-width: 960px) { .hero--ign:has(.ign--photo) .hero-ign__copy { width: auto; } .hero--ign:has(.ign--photo) h1 { font-size: clamp(28px, 7.6vw, 44px); } }
+/* Tablet and down: photo on top, full width, then the copy (no overlap with the car) */
+@media (max-width: 1100px) {
+  .hero--ign:has(.ign--photo) .hero-ign__in { min-height: 0; padding-block: 0 88px; gap: 12px; }
+  .hero--ign:has(.ign--photo) .hero-ign__copy { width: auto; justify-self: stretch; }
+  .hero--ign:has(.ign--photo) h1 { font-size: clamp(28px, 5.4vw, 48px); }
+  .hero--ign .hero-ign__scene:has(.ign--photo) {
+    position: relative; order: -1; justify-self: stretch; width: auto; max-width: none; margin: 0 -16px;
+    -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent 100%); mask-image: linear-gradient(180deg, #000 70%, transparent 100%);
+  }
+}
+@media (max-width: 640px) { .hero--ign:has(.ign--photo) h1 { font-size: clamp(26px, 7.6vw, 36px); } }

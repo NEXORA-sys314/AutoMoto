@@ -19,6 +19,8 @@ export function IgnitionScript() {
   return <script dangerouslySetInnerHTML={{ __html: PLAY_SCRIPT }} />;
 }
 
+const SIZES = "(max-width: 960px) 100vw, 80vw";
+
 function Contour() {
   return (
     <>
@@ -33,11 +35,12 @@ export default function HeroIgnition() {
   if (!A.available) return null;
   return (
     <div className="ign ign--photo" style={{ aspectRatio: `${A.width} / ${A.height}` }}>
-      <img className="ign-photo" src={A.off} alt={A.alt} width={A.width} height={A.height} fetchPriority="high" decoding="async" />
-      <img className="ign-photo ign-head" src={A.on} alt="" aria-hidden width={A.width} height={A.height} decoding="async" />
+      <img className="ign-photo" src={A.off} srcSet={`${A.off960} 960w, ${A.off} ${A.width}w`} sizes={SIZES} alt={A.alt} width={A.width} height={A.height} fetchPriority="high" decoding="async" />
+      <img className="ign-photo ign-head" src={A.on} srcSet={`${A.on960} 960w, ${A.on} ${A.width}w`} sizes={SIZES} alt="" aria-hidden width={A.width} height={A.height} decoding="async" />
       {A.contour && (
         <svg className="ign-overlay" viewBox={`0 0 ${A.width} ${A.height}`} preserveAspectRatio="xMidYMid meet" aria-hidden>
           <defs>
+            <filter id="ign-refl-blur" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="5" /></filter>
             <filter id="ign-glow" x="-10%" y="-20%" width="120%" height="140%">
               <feGaussianBlur stdDeviation="4" result="b" />
               <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
@@ -55,7 +58,7 @@ export default function HeroIgnition() {
             )}
           </defs>
           {A.floorY > 0 && (
-            <g mask="url(#ign-refl)">
+            <g mask="url(#ign-refl)" filter="url(#ign-refl-blur)" opacity=".7">
               <g className="ign-contour" transform={`translate(0 ${A.floorY * 2}) scale(1 -1)`}><Contour /></g>
             </g>
           )}
