@@ -1330,3 +1330,10 @@ h1, h2, h3 { letter-spacing: -.015em; }
 @media (max-width: 1100px) { .worktools__panel:not(:has(> .deal-peek)) .tools-grid--compact { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 960px) { .worktools__panel:has(> .deal-peek) { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .worktools__panel .tools-grid--compact { grid-template-columns: 1fr !important; } }
+/* Photographic Ignition: both photos and the contour share one box with the photo's aspect ratio */
+.ign--photo { position: relative; width: 100%; }
+.ign--photo .ign-photo, .ign--photo .ign-overlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.ign--photo .ign-overlay { overflow: visible; pointer-events: none; }
+.hero-ign__scene:empty { display: none; }
+.hero-ign__in:has(.hero-ign__scene:empty) { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 640px) { .ign--photo .ign-overlay g[filter] { filter: none; } }
