@@ -1386,3 +1386,11 @@ h1, h2, h3 { letter-spacing: -.015em; }
 [data-ign="play"] .ign-head { animation: ignOn 1s ease-out 4.5s both; }
 @keyframes ignComet { from { stroke-dashoffset: var(--from); } to { stroke-dashoffset: var(--to); } }
 @media (prefers-reduced-motion: reduce) { [data-ign] .ign-comet { animation: none !important; } }
+
+/* Full-screen hero: fills the first screen; the white tools panel starts below it, not over it */
+.hero--ign:has(.ign--photo) { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
+.hero--ign:has(.ign--photo) > .hero-ign__in { flex: 1; min-height: 0; padding-block: 48px 64px; }
+.hero--ign:has(.ign--photo) ~ .worktools { margin-top: 40px; }
+@media (max-width: 1100px) {
+  .hero--ign:has(.ign--photo) > .hero-ign__in { padding-block: 0 40px; align-content: start; }
+}
