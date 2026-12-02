@@ -4,6 +4,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import CarImage from "@/components/CarImage";
 import HeroIgnition, { IgnitionScript } from "@/components/HeroIgnition";
+import CarStory from "@/components/story/CarStory";
 import { Check } from "@/components/Icons";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { getPool } from "@/lib/pool";
@@ -70,6 +71,9 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* The trader journey, told with one 3D car driven by scroll */}
+      <CarStory />
+
       {/* Working tools right under the hero: the live deal and the four tools */}
       <div className="container worktools">
         <div className="worktools__panel">
@@ -126,26 +130,6 @@ export default async function Home() {
         </section>
       )}
 
-      <section className="section section--soft">
-        <div className="container principle">
-          <div>
-            <span className="kicker">העיקרון</span>
-            <h2>הרווח נעשה בקנייה, לא במכירה</h2>
-            <p>מי שקונה במחיר הנכון יכול למכור בכל רגע ברווח. לכן לכל רכב אנחנו מחשבים כמה הוא שווה בשוק, כמה תעלה ההכנה, וכמה מקסימום לשלם עליו. ככה אתם נותנים מחיר בשיחה הראשונה, וסוגרים לפני שהמוכר מתחיל להתייעץ.</p>
-            <ul className="alerts__perks">
-              <li><Check /> שווי שוק לפי רכבים דומים שבאוויר עכשיו</li>
-              <li><Check /> עלויות הכנה לפי המחירים של המוסך שלכם</li>
-              <li><Check /> כמה מהר הדגם נמכר, לפני שקונים</li>
-            </ul>
-          </div>
-          <div className="principle__calc" aria-label="דוגמה לחישוב">
-            <div><span>מחיר מכירה צפוי</span><b className="num">₪52,900</b></div>
-            <div><span>− הכנה (צבע ל־2 חלקים, טסט, שטיפה)</span><b className="num">₪2,460</b></div>
-            <div><span>− הרווח שאתם רוצים</span><b className="num">₪5,000</b></div>
-            <div className="principle__total"><span>מחיר קנייה מקסימלי</span><b className="num">₪45,000</b></div>
-          </div>
-        </div>
-      </section>
 
 
 
