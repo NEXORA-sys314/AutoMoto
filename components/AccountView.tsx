@@ -55,7 +55,7 @@ function View() {
       {dealer ? (
         <div className="account-grid">
           <Link href="/dealer" className="account-tile"><strong>🎯</strong><span>ציד עסקאות</span></Link>
-          <Link href="/dealer/calculator" className="account-tile"><strong>🧮</strong><span>מחשבון עסקה</span></Link>
+          <Link href="/dealer/calculator" className="account-tile"><strong>🧮</strong><span>מחשבון ושווי שוק</span></Link>
           <Link href="/market" className="account-tile"><strong>📈</strong><span>מה קורה בשוק</span></Link>
         </div>
       ) : (
