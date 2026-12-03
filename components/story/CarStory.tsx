@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAccount } from "@/components/useAccount";
+import StoryMarket from "./StoryMarket";
+import type { FinaleData } from "@/lib/storyFinale";
 
 /**
  * AutoMoto story: one persistent WebGL canvas, one GLB (Audi A7 55 TFSI) loaded once, one GSAP
@@ -113,7 +115,7 @@ function SideCard({ c }: { c: Side }) {
 type Rect = { x: number; y: number; w: number; h: number };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-export default function CarStory() {
+export default function CarStory({ finale = { chart: [], deals: [] } }: { finale?: FinaleData }) {
   const section = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvasBox = useRef<HTMLDivElement>(null);
@@ -423,6 +425,24 @@ export default function CarStory() {
       // Each line arrives just after the rear of the car has passed below it.
       tl.fromTo(root.querySelector(".st-final"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.01 }, C + 1.0);
       tl.fromTo(root.querySelectorAll(".st-fin"), { autoAlpha: 0, x: 40, y: 14 }, { autoAlpha: 1, x: 0, y: 0, duration: 0.36, stagger: 0.14, ease: "power3.out" }, C + 1.05);
+      // Right half: the chart fades in and its bars grow to their values, then the deals rise row by row,
+      // the cut-off last row and its fog last. All on the same scrubbed timeline, so it rewinds on scroll up.
+      const mkt = root.querySelector(".st-mkt");
+      if (mkt) {
+        tl.fromTo(mkt, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.01 }, C + 0.35);
+        const chart = mkt.querySelector(".st-mkt__chart");
+        if (chart) {
+          tl.fromTo(chart, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.4, ease: "power2.out" }, C + 0.4);
+          tl.fromTo(chart.querySelectorAll(".st-mkt__bar"), { scaleX: 0 }, { scaleX: 1, duration: 0.55, stagger: 0.04, ease: "power2.out" }, C + 0.55);
+        }
+        const cards = [...mkt.querySelectorAll<HTMLElement>(".st-mkt__card")];
+        const full = cards.slice(0, 4), fog = cards.slice(4);
+        if (full.length) tl.fromTo(full, { autoAlpha: 0, y: 60 }, { autoAlpha: 1, y: 0, duration: 0.42, stagger: 0.1, ease: "power3.out" }, C + 0.85);
+        if (fog.length) {
+          tl.fromTo(fog, { autoAlpha: 0, y: 60 }, { autoAlpha: 1, y: 0, duration: 0.42, stagger: 0.1, ease: "power3.out" }, C + 1.3);
+          tl.fromTo(fog, { "--fog": "100%" }, { "--fog": "0%", duration: 0.5, ease: "power1.inOut" }, C + 1.45);
+        }
+      }
       tl.to({}, { duration: 0.5 }, C + 1.9); // hold the finished CTA before the pin releases
 
       const trigger = ScrollTrigger.create({
@@ -608,6 +628,9 @@ export default function CarStory() {
           </div>
           <div className="st-zone" />
         </div>
+
+        {/* Scene 9, right half: live market chart and the best deals, rising as the car leaves */}
+        <StoryMarket data={finale} />
 
         {/* Scene 9: closing CTA, in the left half where the car drove off */}
         <div className="st-final">

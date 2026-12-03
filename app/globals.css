@@ -1593,6 +1593,55 @@ html.st-active .header { transform: translateY(-100%); }
   .st-final h2 { font-size: 60px; }
 }
 
+/* Story scene 9, right half: live market chart and the best deals, floating on the ombré */
+.st-mkt { --mk-gap: 2.2vh; --mk-chart: 25vh; position: absolute; z-index: 3; top: 0; bottom: 0; right: 0; width: 50%; padding: calc(var(--st-top) - 8px) 4vw 0 3vw; display: flex; flex-direction: column; gap: var(--mk-gap); overflow: hidden; visibility: hidden; opacity: 0; direction: rtl; }
+.st-mkt__chart { margin: 0; flex: none; height: var(--mk-chart); background: rgba(255, 255, 255, .92); border-radius: 14px; box-shadow: 0 10px 30px rgba(20, 22, 26, .06); padding: 1.6vh 22px 1.4vh; display: flex; flex-direction: column; gap: 1vh; }
+.st-mkt__chart figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.st-mkt__chart figcaption strong { font-size: clamp(15px, 1.15vw, 19px); font-weight: 700; color: #111; }
+.st-mkt__legend { display: flex; gap: 14px; font-size: 12px; color: #6a6e75; }
+.st-mkt__legend span { display: inline-flex; align-items: center; gap: 6px; }
+.st-mkt__legend i, .st-mkt__bar { display: block; border-radius: 2px; }
+.st-mkt__legend i { width: 10px; height: 4px; }
+.st-mkt i.ask { background: var(--st-acc); }
+.st-mkt i.mkt { background: #a9acb1; }
+.st-mkt__chart ul { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; display: grid; grid-auto-rows: 1fr; align-content: stretch; }
+.st-mkt__chart li { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 0; border-top: 1px solid #f1f1f2; }
+.st-mkt__chart li:first-child { border-top: 0; }
+.st-mkt__make { font-size: 13px; color: #555a61; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-mkt__bars { display: grid; gap: 3px; }
+.st-mkt__bar { height: max(4px, .55vh); transform-origin: right center; }
+.st-mkt__grid { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2vh 1.4vw;
+  grid-auto-rows: calc((100vh - var(--st-top) + 8px - var(--mk-chart) - 3 * var(--mk-gap)) / 2.5);
+  grid-auto-rows: calc((100dvh - var(--st-top) + 8px - var(--mk-chart) - 3 * var(--mk-gap)) / 2.5); }
+.st-mkt__card { --fog: 0%; display: flex; flex-direction: column; min-height: 0; background: #fff; border-radius: 14px; box-shadow: 0 10px 30px rgba(20, 22, 26, .07); overflow: hidden; color: inherit; text-decoration: none; transition: box-shadow .2s; }
+.st-mkt__card:hover { box-shadow: 0 14px 36px rgba(20, 22, 26, .12); }
+/* The cut-off last row fades out like fog towards the screen edge (half of each card is on screen). */
+.st-mkt__card--fog { pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(6% + var(--fog)), transparent calc(50% + var(--fog)));
+  mask-image: linear-gradient(to bottom, #000 calc(6% + var(--fog)), transparent calc(50% + var(--fog))); }
+.st-mkt__img { position: relative; flex: 1; min-height: 0; margin: 8px 8px 0; border-radius: 10px; overflow: hidden; background: #eef0f2; }
+.st-mkt__img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.st-mkt__info { flex: none; display: grid; gap: 2px; padding: 8px 14px 10px; }
+.st-mkt__info strong { font-size: clamp(14px, 1.05vw, 17px); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-mkt__meta { font-size: 12px; color: #6a6e75; }
+.st-mkt__price { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.st-mkt__price b { font-size: clamp(14px, 1.05vw, 17px); font-weight: 700; }
+.st-mkt__price em { font-style: normal; font-size: 11px; color: #d26400; background: #fff3ea; border-radius: 6px; padding: 3px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1100px) and (min-width: 761px) {
+  .st-mkt { padding-inline: 3vw 2vw; }
+  .st-mkt__price em { display: none; }
+}
+/* Phone: the CTA moves up, the deals take the lower part of the screen (the chart stays on larger screens). */
+@media (max-width: 760px) {
+  .st-final { align-items: start; padding-top: calc(var(--st-top) + 3vh); }
+  .st-final h2 { font-size: 46px; }
+  .st-final__cta { margin-top: 20px; padding: 14px 22px; }
+  .st-mkt { --mk-gap: 12px; top: auto; height: 50dvh; width: 100%; padding: 0 16px; }
+  .st-mkt__chart { display: none; }
+  .st-mkt__grid { gap: 12px; grid-auto-rows: calc((50dvh - 24px) / 2.5); }
+  .st-mkt__price em { display: none; }
+}
+
 /* Signed-in work pages: one navigation, a fixed sidebar on the right (RTL start). The top bar steps aside. */
 :root { --side-w: 248px; }
 .side { display: none; }

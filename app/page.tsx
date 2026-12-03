@@ -4,6 +4,11 @@ import Footer from "@/components/Footer";
 import HeroIgnition, { IgnitionScript } from "@/components/HeroIgnition";
 import CarStory from "@/components/story/CarStory";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { storyFinale } from "@/lib/storyFinale";
+
+// The closing scene shows live market data: rebuilt in the background at most every 10 minutes.
+export const revalidate = 600;
+export const dynamic = "force-static";
 
 export const metadata: Metadata = {
   title: { absolute: "AutoMoto לסוחרי רכב — רכבים מתחת למחיר השוק, לפני כולם" },
@@ -11,7 +16,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-export default function Home() {
+export default async function Home() {
+  const finale = await storyFinale();
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([
@@ -34,7 +40,7 @@ export default function Home() {
       </section>
 
       {/* The trader journey, told with one 3D car driven by scroll */}
-      <CarStory />
+      <CarStory finale={finale} />
 
       <Footer />
     </>
