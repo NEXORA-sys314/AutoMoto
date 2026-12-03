@@ -3,6 +3,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import DealerArea from "@/components/dealer/DealerArea";
 import { getPool } from "@/lib/pool";
+import { makeModelIndex } from "@/lib/valuation";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -13,11 +14,11 @@ export const metadata: Metadata = {
 
 export default async function DealerPage() {
   const pool = await getPool({ includeDemo: false });
-  const makes = [...new Set(pool.map((l) => l.make))];
+  const index = makeModelIndex(pool);
   return (
     <>
       <Header solid />
-      <section className="section section--soft dealer-page"><div className="container"><DealerArea view="hunt" makes={makes} /></div></section>
+      <section className="section section--soft dealer-page"><div className="container"><DealerArea view="hunt" index={index} /></div></section>
       <Footer />
     </>
   );

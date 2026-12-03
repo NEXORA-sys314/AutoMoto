@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
 import { SPEED_HE, type Liquidity } from "@/lib/flip";
 import { REGION_HE, ils, kmFmt, makeHe } from "@/lib/i18n";
+import { canonKey } from "@/lib/carNames";
 import type { Region } from "@/lib/types";
 import { dealerFetch } from "./useDealer";
 
@@ -12,16 +13,18 @@ interface Item {
   city?: string; region?: Region; imageUrl?: string; sourceHost?: string; sourceUrl?: string; sellerType?: string;
   seenAt: string; previousPrice?: number; estimate: number; comparables: number; confidence?: number; gross: number; pct: number;
   prep: number; net: number; roi: number;
-  speed: Liquidity["speed"]; medianDaysListed: number | null;
+  speed: Liquidity["speed"]; medianDaysListed: number | null; suspicious?: boolean; floor?: number;
 }
+interface Summary { count: number; avgBuy: number; avgSale: number; avgPrep: number; avgNet: number; avgRoi: number }
 
 export interface BuyBox {
-  maxPrice?: number; minPrice?: number; makes?: string[]; minYear?: number; maxYear?: number; maxKm?: number;
+  maxPrice?: number; minPrice?: number; makes?: string[]; models?: string[]; minYear?: number; maxYear?: number; maxKm?: number;
   regions?: Region[]; privateOnly?: boolean; minGapPct?: number; sort?: "roi" | "profit" | "pct" | "new";
 }
 
 const DEFAULT: BuyBox = { privateOnly: false, minGapPct: 7, sort: "roi" };
 const VISIT_KEY = "automoto:dealer-last-visit";
+const VIEW_KEY = "automoto:hunt-view";
 const YEARS = Array.from({ length: 25 }, (_, i) => new Date().getFullYear() - i);
 const n = (v: string) => { const x = parseInt(v.replace(/[^\d]/g, ""), 10); return Number.isFinite(x) && x > 0 ? x : undefined; };
 
@@ -33,7 +36,7 @@ function ago(iso: string): string {
   return d === 1 ? "אתמול" : `לפני ${d} ימים`;
 }
 
-export default function DealHunt({ makes }: { makes: string[] }) {
+export default function DealHunt({ index }: { index: Record<string, string[]> }) {
   const [box, setBox] = useState<BuyBox>(DEFAULT);
   const [items, setItems] = useState<Item[]>([]);
   const [total, setTotal] = useState(0);
@@ -42,8 +45,24 @@ export default function DealHunt({ makes }: { makes: string[] }) {
   const [err, setErr] = useState("");
   const [saved, setSaved] = useState<"" | "saving" | "saved">("");
   const [showFilters, setShowFilters] = useState(false);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [view, setView] = useState<"rows" | "cards">("rows");
+  const [mode, setMode] = useState<"manual" | "ai">("manual");
+  const [ask, setAsk] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [askMsg, setAskMsg] = useState("");
   const lastVisit = useRef<number>(0);
-  const sortedMakes = useMemo(() => [...makes].sort((a, b) => makeHe(a).localeCompare(makeHe(b), "he")), [makes]);
+  const sortedMakes = useMemo(() => Object.keys(index).sort((a, b) => makeHe(a).localeCompare(makeHe(b), "he")), [index]);
+  // canonKey → display name, for the models of the picked makes.
+  const modelNames = useMemo(() => {
+    const out = new Map<string, { make: string; name: string }>();
+    for (const make of Object.keys(index)) for (const model of index[make]) out.set(canonKey({ make, model }), { make, name: model });
+    return out;
+  }, [index]);
+  const modelChoices = useMemo(() => {
+    const picked = box.makes ?? [];
+    return [...modelNames.entries()].filter(([, v]) => picked.includes(v.make)).filter(([k]) => !box.models?.includes(k));
+  }, [modelNames, box.makes, box.models]);
 
   const load = useCallback(async (b: BuyBox, p: number) => {
     setBusy(true); setErr("");
@@ -52,6 +71,7 @@ export default function DealHunt({ makes }: { makes: string[] }) {
       const data = await res.json();
       if (!res.ok) { setErr(data.error ?? "הטעינה נכשלה"); return; }
       setTotal(data.total);
+      if (p === 0) setSummary(data.summary ?? null);
       setItems((prev) => (p === 0 ? data.items : [...prev, ...data.items]));
       setPage(p);
     } catch { setErr("הטעינה נכשלה. נסו שוב."); }
@@ -60,7 +80,10 @@ export default function DealHunt({ makes }: { makes: string[] }) {
 
   // Saved buy box (stored on the account) and the previous visit, for "new" badges.
   useEffect(() => {
-    try { lastVisit.current = Number(localStorage.getItem(VISIT_KEY)) || 0; localStorage.setItem(VISIT_KEY, String(Date.now())); } catch {}
+    try {
+      lastVisit.current = Number(localStorage.getItem(VISIT_KEY)) || 0; localStorage.setItem(VISIT_KEY, String(Date.now()));
+      if (localStorage.getItem(VIEW_KEY) === "cards") setView("cards");
+    } catch {}
     supabase()?.auth.getUser().then(({ data }) => {
       const b = { ...DEFAULT, ...((data.user?.user_metadata?.buy_box as BuyBox | undefined) ?? {}) };
       setBox(b); load(b, 0);
@@ -72,6 +95,26 @@ export default function DealHunt({ makes }: { makes: string[] }) {
     setSaved("saving");
     await supabase()?.auth.updateUser({ data: { buy_box: box } });
     setSaved("saved");
+  }
+  const pickView = (v: "rows" | "cards") => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch {} };
+  // Removing a make also drops its models.
+  const toggleMake = (m: string) => {
+    const makes = toggle(box.makes, m);
+    update({ makes, models: box.models?.filter((k) => makes.includes(modelNames.get(k)?.make ?? "")) });
+  };
+  async function runAsk(e: React.FormEvent) {
+    e.preventDefault();
+    if (ask.trim().length < 2) return;
+    setAsking(true); setAskMsg("");
+    try {
+      const res = await dealerFetch("/api/dealer/parse", { text: ask });
+      const data = await res.json();
+      if (!res.ok) { setAskMsg(data.error ?? "לא הצלחנו להבין. נסו לנסח אחרת."); return; }
+      const b: BuyBox = { ...DEFAULT, sort: box.sort, ...data.box };
+      setBox(b); setSaved(""); load(b, 0);
+      setAskMsg(Object.keys(data.box).length ? "הסינון עודכן לפי הבקשה. אפשר לדייק כאן או בסינון הידני." : "לא זיהינו דרישות ספציפיות, מוצגים כל הרכבים.");
+    } catch { setAskMsg("לא הצלחנו להבין. נסו שוב."); }
+    finally { setAsking(false); }
   }
   const toggle = <T,>(arr: T[] | undefined, v: T) => (arr?.includes(v) ? arr.filter((x) => x !== v) : [...(arr ?? []), v]);
   const newCount = lastVisit.current ? items.filter((i) => new Date(i.seenAt).getTime() > lastVisit.current).length : 0;
@@ -95,12 +138,33 @@ export default function DealHunt({ makes }: { makes: string[] }) {
               <option value="new">הכי חדשים</option>
             </select>
           </label>
+          <div className="seg" role="group" aria-label="תצוגה">
+            <button className={view === "rows" ? "on" : ""} aria-pressed={view === "rows"} onClick={() => pickView("rows")} title="שורות"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" /></svg><span>שורות</span></button>
+            <button className={view === "cards" ? "on" : ""} aria-pressed={view === "cards"} onClick={() => pickView("cards")} title="כרטיסים"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></svg><span>כרטיסים</span></button>
+          </div>
           <button className="btn btn--ghost btn--sm hunt__filter-btn" onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}>סינון</button>
         </div>
       </div>
 
       <div className="hunt__layout">
         <aside className={`hunt__filters ${showFilters ? "open" : ""}`} aria-label="מה אני מחפש">
+          <div className="hunt__mode" role="tablist" aria-label="אופן הסינון">
+            <button role="tab" aria-selected={mode === "manual"} className={mode === "manual" ? "on" : ""} onClick={() => setMode("manual")}>סינון</button>
+            <button role="tab" aria-selected={mode === "ai"} className={mode === "ai" ? "on" : ""} onClick={() => setMode("ai")}>✦ עוזר אישי</button>
+          </div>
+          {mode === "ai" ? (
+            <form className="hunt__ask" onSubmit={runAsk}>
+              <label className="field"><span>מה אתם מחפשים?</span>
+                <textarea rows={5} value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={600}
+                  placeholder={"למשל: פיקנטו או i10 עד 40 אלף, 2019 ומעלה, עד 120 אלף ק״מ, במרכז, רק פרטיים"}
+                  onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) runAsk(e); }} />
+              </label>
+              <button className="btn btn--primary btn--block" disabled={asking || ask.trim().length < 2}>{asking ? "מסננים…" : "סננו לי"}</button>
+              {askMsg && <p className="muted small" role="status">{askMsg}</p>}
+              <BoxSummary box={box} modelNames={modelNames} />
+              <p className="muted small">העוזר ממלא את הסינון בשבילכם. אפשר לעבור ל"סינון" כדי לראות ולשנות כל שדה.</p>
+            </form>
+          ) : (<>
           <h2>מה אני קונה</h2>
           <div className="field-pair">
             <label className="field"><span>מחיר מ־</span><input inputMode="numeric" defaultValue={box.minPrice ?? ""} key={`min${box.minPrice}`} onBlur={(e) => update({ minPrice: n(e.target.value) })} placeholder="₪" /></label>
@@ -125,13 +189,24 @@ export default function DealHunt({ makes }: { makes: string[] }) {
             </select>
           </label>
           <label className="field"><span>יצרנים</span>
-            <select value="" onChange={(e) => e.target.value && update({ makes: toggle(box.makes, e.target.value) })}>
+            <select value="" onChange={(e) => e.target.value && toggleMake(e.target.value)}>
               <option value="">הוספת יצרן…</option>
               {sortedMakes.filter((m) => !box.makes?.includes(m)).map((m) => <option key={m} value={m}>{makeHe(m)}</option>)}
             </select>
           </label>
           {!!box.makes?.length && (
-            <div className="chip-set">{box.makes.map((m) => <button key={m} className="chip on" onClick={() => update({ makes: toggle(box.makes, m) })}>{makeHe(m)} ✕</button>)}</div>
+            <div className="chip-set">{box.makes.map((m) => <button key={m} className="chip on" onClick={() => toggleMake(m)}>{makeHe(m)} ✕</button>)}</div>
+          )}
+          {!!box.makes?.length && (
+            <label className="field"><span>דגמים <em className="muted small">(ריק = כל הדגמים)</em></span>
+              <select value="" onChange={(e) => e.target.value && update({ models: toggle(box.models, e.target.value) })}>
+                <option value="">הוספת דגם…</option>
+                {modelChoices.map(([k, v]) => <option key={k} value={k}>{box.makes!.length > 1 ? `${makeHe(v.make)} ` : ""}{v.name}</option>)}
+              </select>
+            </label>
+          )}
+          {!!box.models?.length && (
+            <div className="chip-set">{box.models.map((k) => { const v = modelNames.get(k); return <button key={k} className="chip on" onClick={() => update({ models: toggle(box.models, k) })}>{v ? `${makeHe(v.make)} ${v.name}` : k} ✕</button>; })}</div>
           )}
           <span className="field-label">אזור</span>
           <div className="chip-set">
@@ -140,9 +215,22 @@ export default function DealHunt({ makes }: { makes: string[] }) {
           <label className="check"><input type="checkbox" checked={!!box.privateOnly} onChange={(e) => update({ privateOnly: e.target.checked })} /> רק מוכרים פרטיים</label>
           <button className="btn btn--primary btn--block" onClick={saveBox} disabled={saved === "saving"}>{saved === "saved" ? "✓ נשמר בחשבון" : saved === "saving" ? "שומר…" : "שמירת החיפוש"}</button>
           <p className="muted small">החיפוש נשמר בחשבון ונטען אוטומטית בכל כניסה. רכבים שעלו מאז הביקור הקודם מסומנים "חדש".</p>
+          </>)}
         </aside>
 
-        <div className="hunt__list">
+        <div className="hunt__main">
+          {summary && !!box.models?.length && (
+            <section className="hunt-sum" aria-label="ממוצעים לדגמים שנבחרו">
+              <h2>{box.models.map((k) => { const v = modelNames.get(k); return v ? `${makeHe(v.make)} ${v.name}` : k; }).join(" · ")} <span className="muted">· ממוצע ל־{summary.count} עסקאות שמתאימות לסינון</span></h2>
+              <dl>
+                <div><dt>קנייה</dt><dd className="num">{ils(summary.avgBuy)}</dd></div>
+                <div><dt>מכירה צפויה</dt><dd className="num">{ils(summary.avgSale)}</dd></div>
+                <div><dt>הכנה ותיקונים</dt><dd className="num">{ils(summary.avgPrep)}</dd></div>
+                <div className="hunt-sum__net"><dt>רווח נקי</dt><dd className="num">{ils(summary.avgNet)}</dd><em>{summary.avgRoi}% על ההשקעה</em></div>
+              </dl>
+            </section>
+          )}
+        <div className={`hunt__list hunt__list--${view}`}>
           {err && <p className="form-msg form-msg--err" role="alert">{err}</p>}
           {busy && !items.length && Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton hunt__skel" />)}
           {!busy && !items.length && !err && <p className="muted">אין כרגע רכבים שמתאימים לסינון. נסו להרחיב את טווח המחיר או להוריד את אחוז ההנחה.</p>}
@@ -157,6 +245,7 @@ export default function DealHunt({ makes }: { makes: string[] }) {
                     <span className="hunt-card__ago">{ago(it.seenAt)}</span>
                     {it.previousPrice && it.previousPrice > it.price && <span className="tag">ירד במחיר</span>}
                     {it.sellerType === "dealer" && <span className="tag">סוחר</span>}
+                    {it.suspicious && <span className="tag tag--warn" title={it.floor ? `נמוך מהמחיר הסביר הנמוך בשוק (${ils(it.floor)})` : undefined}>מחיר חשוד – לבדוק לפני קנייה</span>}
                   </div>
                   <h3><Link href={`/car/${it.id}`}>{makeHe(it.make)} {it.model} {it.year}</Link></h3>
                   <p className="muted">{kmFmt(it.km)}{it.hand ? ` · יד ${it.hand}` : ""}{it.city ? ` · ${it.city}` : ""}</p>
@@ -165,7 +254,7 @@ export default function DealHunt({ makes }: { makes: string[] }) {
                 <div className="hunt-card__money">
                   <div><span>מבוקש</span><b className="num">{ils(it.price)}</b></div>
                   <div><span>שווי שוק</span><b className="num">{ils(it.estimate)}</b></div>
-                  <div className="hunt-card__gross"><span>רווח נקי משוער</span><b className="num">{ils(it.net)}</b><em>{it.roi}% על ההשקעה · {it.pct}% מתחת לשוק</em></div>
+                  <div className="hunt-card__gross"><span>רווח נקי משוער</span><b className="num">{ils(it.net)}</b><em><span>{it.roi}% על ההשקעה</span> <span>{it.pct}% מתחת לשוק</span></em></div>
                 </div>
                 <div className="hunt-card__actions">
                   <Link href={`/dealer/calculator?id=${encodeURIComponent(it.id)}`} className="btn btn--primary btn--sm">חישוב עסקה</Link>
@@ -174,12 +263,30 @@ export default function DealHunt({ makes }: { makes: string[] }) {
               </article>
             );
           })}
+        </div>
           {items.length < total && (
             <button className="btn btn--ghost btn--block" onClick={() => load(box, page + 1)} disabled={busy}>{busy ? "טוען…" : "עוד רכבים"}</button>
           )}
-          <p className="muted small">רווח נקי משוער = מחיר מכירה צפוי (3% מתחת לשווי השוק) פחות המחיר המבוקש ופחות עלות הכנה משוערת (טסט, טיפול, ניקוי, העברה ופרסום, ועוד בלמים וצמיגים לרכב עם הרבה ק״מ). המיון "הכי משתלם" מדרג לפי הרווח ביחס לכסף שמושקע ברכב, ומוריד בדירוג רכבים ששווי השוק שלהם פחות ודאי או שנמכרים לאט. חשבו כל עסקה במחשבון, ובדקו את הרכב לפני קנייה: מחיר נמוך מאוד יכול להעיד על תקלה או תאונה.</p>
+          <p className="muted small">רווח נקי משוער = מחיר מכירה צפוי (3% מתחת לשווי השוק) פחות המחיר המבוקש ופחות עלות הכנה משוערת (טסט, טיפול, ניקוי, העברה ופרסום, ועוד בלמים וצמיגים לרכב עם הרבה ק״מ). המיון "הכי משתלם" מדרג לפי הרווח ביחס לכסף שמושקע ברכב, ומוריד בדירוג רכבים ששווי השוק שלהם פחות ודאי או שנמכרים לאט. חשבו כל עסקה במחשבון, ובדקו את הרכב לפני קנייה: רכב שמסומן "מחיר חשוד" מוצע מתחת למחיר הנמוך הסביר בשוק, וזה יכול להעיד על תקלה, תאונה או מודעה לא אמינה.</p>
         </div>
       </div>
     </div>
   );
+}
+
+/** The current filters in words, under the assistant, so the dealer sees what it understood. */
+function BoxSummary({ box, modelNames }: { box: BuyBox; modelNames: Map<string, { make: string; name: string }> }) {
+  const parts: string[] = [];
+  const cars = box.models?.length
+    ? box.models.map((k) => { const v = modelNames.get(k); return v ? `${makeHe(v.make)} ${v.name}` : k; })
+    : box.makes?.map(makeHe) ?? [];
+  if (cars.length) parts.push(cars.join(", "));
+  if (box.minPrice || box.maxPrice) parts.push(box.minPrice && box.maxPrice ? `${ils(box.minPrice)}–${ils(box.maxPrice)}` : box.maxPrice ? `עד ${ils(box.maxPrice)}` : `מ־${ils(box.minPrice!)}`);
+  if (box.minYear || box.maxYear) parts.push(box.minYear && box.maxYear ? `${box.minYear}–${box.maxYear}` : box.minYear ? `${box.minYear} ומעלה` : `עד ${box.maxYear}`);
+  if (box.maxKm) parts.push(`עד ${kmFmt(box.maxKm)}`);
+  if (box.regions?.length) parts.push(box.regions.map((r) => REGION_HE[r]).join(", "));
+  if (box.privateOnly) parts.push("רק פרטיים");
+  if (box.minGapPct) parts.push(`לפחות ${box.minGapPct}% מתחת לשוק`);
+  if (!parts.length) return null;
+  return <div className="hunt__understood"><span className="field-label">מה הבנו</span><div className="chip-set">{parts.map((p) => <span key={p} className="chip on">{p}</span>)}</div></div>;
 }

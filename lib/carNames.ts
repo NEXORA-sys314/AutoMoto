@@ -113,3 +113,13 @@ export function prevOwnershipOf(l: { description?: string }): "private" | "lease
   const v = m[1];
   return /השכרה/.test(v) ? "rental" : /ליסינג/.test(v) ? "lease" : /חברה/.test(v) ? "company" : /פרטי/.test(v) ? "private" : undefined;
 }
+
+/** Every spelling we know for a canonical model token (the Hebrew ones above plus the token itself). */
+export function modelSpellings(canonical: string): string[] {
+  return [canonical, ...Object.keys(MODELS).filter((k) => MODELS[k] === canonical)];
+}
+/** Every spelling we know for a canonical make ("Mazda" → "mazda", "מזדה", …). */
+export function makeSpellings(make: string): string[] {
+  return [make.toLowerCase(), ...Object.keys(MAKES).filter((k) => MAKES[k] === make)];
+}
+export { squash as squashName };

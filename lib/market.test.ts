@@ -40,3 +40,15 @@ test("deals rank by return on spend, not raw profit", () => {
   assert.ok(rows.find((r) => r.l.id === dear.id)!.net > rows[0].net);
   assert.equal(findDeals(pool, { sort: "profit" }, NOW)[0].l.id, dear.id);
 });
+
+import { parseBuyBox } from "./parseBuyBox";
+test("free-text buy box: prices, years, km, regions, models", () => {
+  const idx = { Kia: ["Picanto", "Sportage"], Hyundai: ["i10", "Tucson"], Mazda: ["3", "CX-5"] };
+  const a = parseBuyBox('פיקנטו או i10 עד 40 אלף, 2019 ומעלה, עד 120 אלף ק"מ, במרכז, רק פרטיים', idx);
+  assert.equal(a.maxPrice, 40000); assert.equal(a.minYear, 2019); assert.equal(a.maxKm, 120000);
+  assert.deepEqual(a.regions, ["center"]); assert.equal(a.privateOnly, true);
+  assert.deepEqual([...(a.models ?? [])].sort(), ["hyundai|i10", "kia|picanto"]);
+  const b = parseBuyBox("מאזדה 3 בין 50 ל-70 אלף", idx);
+  assert.equal(b.minPrice, 50000); assert.equal(b.maxPrice, 70000); assert.deepEqual(b.models, ["mazda|3"]);
+  assert.equal(parseBuyBox("2018-2021", idx).maxYear, 2021);
+});

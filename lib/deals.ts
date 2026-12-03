@@ -7,6 +7,8 @@ export type DealSort = "roi" | "profit" | "pct" | "new";
 export interface DealFilters {
   maxPrice?: number; minPrice?: number; makes?: string[]; minYear?: number; maxYear?: number; maxKm?: number;
   regions?: string[]; privateOnly?: boolean; minGapPct?: number; sort?: DealSort;
+  /** Specific models as canonKey()s ("kia|picanto"), so "Picanto", "פיקנטו" and "PICANTO" all match. */
+  models?: string[];
 }
 export interface DealRow {
   l: Listing; m: MarketEstimate;
@@ -19,6 +21,8 @@ export interface DealRow {
   speed: "fast" | "medium" | "slow" | "unknown"; medianDaysListed: number | null;
   /** Ranking score: return on spend, discounted for shaky valuations and slow-selling models. */
   score: number;
+  /** Asking under the cheapest believable price for such a car: check it before buying. */
+  suspicious: boolean;
 }
 
 const lc = (s: string) => s.toLowerCase();
@@ -65,6 +69,9 @@ function speedIndex(pool: Listing[], now: Date) {
 export function findDeals(pool: Listing[], f: DealFilters = {}, now = new Date()): DealRow[] {
   const minGap = (f.minGapPct ?? 7) / 100;
   const makes = f.makes?.map((m) => lc(canonMake(m)));
+  // A make with models picked is narrowed to those models; a make without any stays whole.
+  const models = f.models?.length ? new Set(f.models) : null;
+  const narrowed = new Set([...(models ?? [])].map((k) => k.split("|")[0]));
   const speedOf = speedIndex(pool, now);
   const rows: DealRow[] = [];
   for (const l of pool) {
@@ -73,6 +80,7 @@ export function findDeals(pool: Listing[], f: DealFilters = {}, now = new Date()
     if (f.maxPrice && l.price > f.maxPrice) continue;
     if (f.minPrice && l.price < f.minPrice) continue;
     if (makes?.length && !makes.includes(lc(canonMake(l.make)))) continue;
+    if (models && narrowed.has(canonKey(l).split("|")[0]) && !models.has(canonKey(l))) continue;
     if (f.minYear && l.year < f.minYear) continue;
     if (f.maxYear && l.year > f.maxYear) continue;
     if (f.maxKm && l.km > f.maxKm) continue;
@@ -88,11 +96,16 @@ export function findDeals(pool: Listing[], f: DealFilters = {}, now = new Date()
     if (net < MIN_NET) continue;
     const roi = net / (l.price + prep);
     const sp = speedOf(l);
+    // A price under the believable floor usually hides something (fault, accident, a down payment as the price):
+    // rank it as if it cost the floor, a little lower still, so the list opens with deals that can really close.
+    const suspicious = !!m.floor && l.price < m.floor;
+    const rankRoi = suspicious ? 0.8 * (sale - m.floor! - prep) / (m.floor! + prep) : roi;
     // Unknown mileage is a risk the valuation can't see: rank those lower.
-    const score = roi * (0.4 + 0.6 * (m.confidence ?? 0.5)) * SPEED_FACTOR[sp.speed] * (l.km > 500 ? 1 : 0.75);
+    const score = rankRoi * (0.4 + 0.6 * (m.confidence ?? 0.5)) * SPEED_FACTOR[sp.speed] * (l.km > 500 ? 1 : 0.75);
     rows.push({
       l, m, gross: Math.round(sale - l.price), pct: Math.round((1 - ratio) * 100), prep, net,
       roi: Math.round(roi * 1000) / 10, speed: sp.speed, medianDaysListed: sp.med, score,
+      suspicious,
     });
   }
   const sort = f.sort ?? "roi";
@@ -102,4 +115,16 @@ export function findDeals(pool: Listing[], f: DealFilters = {}, now = new Date()
     : sort === "profit" ? b.net - a.net
     : b.score - a.score);
   return rows;
+}
+
+export interface DealSummary { count: number; avgBuy: number; avgSale: number; avgPrep: number; avgNet: number; avgRoi: number }
+
+/** Averages over the deals found: what such a car costs to buy, sells for, and needs in preparation. */
+export function summarizeDeals(rows: DealRow[]): DealSummary | null {
+  if (!rows.length) return null;
+  const avg = (f: (r: DealRow) => number) => Math.round(rows.reduce((s, r) => s + f(r), 0) / rows.length);
+  return {
+    count: rows.length, avgBuy: avg((r) => r.l.price), avgSale: avg((r) => r.m.estimate * 0.97), avgPrep: avg((r) => r.prep),
+    avgNet: avg((r) => r.net), avgRoi: Math.round((rows.reduce((s, r) => s + r.roi, 0) / rows.length) * 10) / 10,
+  };
 }

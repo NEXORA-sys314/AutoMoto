@@ -890,32 +890,74 @@ button { cursor: pointer; }
 .hunt__filters { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: grid; gap: 12px; position: sticky; top: calc(var(--header-h) + 16px); }
 .hunt__filters h2 { margin: 0; font-size: 17px; }
 .hunt__filters .field input, .hunt__filters .field select { height: 42px; }
-.hunt__list { display: grid; gap: 12px; }
+.hunt__main { display: grid; gap: 14px; min-width: 0; }
+.hunt__list { display: grid; gap: 12px; container-type: inline-size; min-width: 0; }
 .hunt__skel { height: 132px; border-radius: var(--radius); }
-.hunt-card { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto auto; gap: 16px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; transition: box-shadow .2s, border-color .2s; }
+.hunt-card { display: grid; grid-template-columns: 96px minmax(0, 1fr); grid-template-areas: "img main" "money money" "act act"; gap: 12px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; transition: box-shadow .2s, border-color .2s; min-width: 0; }
 .hunt-card:hover { box-shadow: var(--shadow); border-color: transparent; }
-.hunt-card__img { width: 150px; aspect-ratio: 4 / 3; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-soft); display: grid; place-items: center; color: var(--ink-3); font-size: 13px; }
+.hunt-card__img { grid-area: img; width: 100%; aspect-ratio: 4 / 3; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-soft); display: grid; place-items: center; color: var(--ink-3); font-size: 13px; }
 .hunt-card__img img { width: 100%; height: 100%; object-fit: cover; }
-.hunt-card__main h3 { margin: 4px 0 2px; font-size: 17px; }
+.hunt-card__main { grid-area: main; min-width: 0; }
+.hunt-card__main h3 { margin: 4px 0 2px; font-size: 17px; line-height: 1.3; }
 .hunt-card__main p { margin: 0; font-size: 14px; }
 .hunt-card__tags { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.hunt-card__tags .tag { box-shadow: none; border: 1px solid var(--line); padding: 3px 8px; }
+.hunt-card__tags .tag { box-shadow: none; border: 1px solid var(--line); padding: 3px 8px; white-space: nowrap; }
 .hunt-card__tags .tag--new { border-color: transparent; }
-.hunt-card__ago { font-size: 12.5px; color: var(--ink-3); }
+.tag--warn { background: #fff4e5 !important; color: #a04500 !important; border-color: #f5c48a !important; }
+.hunt-card__ago { font-size: 12.5px; color: var(--ink-3); white-space: nowrap; }
 .hunt-card__speed { font-size: 13px !important; margin-top: 4px !important; font-weight: 600; }
-.hunt-card__money { display: grid; grid-template-columns: repeat(3, auto); gap: 18px; text-align: center; }
-.hunt-card__money span { display: block; font-size: 12px; color: var(--ink-3); }
-.hunt-card__money b { font-size: 16px; }
-.hunt-card__gross b { color: var(--green); font-size: 19px; }
-.hunt-card__gross em { display: block; font-style: normal; font-size: 12px; color: var(--green); font-weight: 600; }
-.hunt-card__actions { display: grid; gap: 6px; }
+.hunt-card__money { grid-area: money; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; background: var(--bg-soft); border-radius: var(--radius-sm); padding: 8px; }
+.hunt-card__money > div { min-width: 0; }
+.hunt-card__money span { display: block; font-size: 12px; color: var(--ink-3); line-height: 1.3; }
+.hunt-card__money b { font-size: 15px; white-space: nowrap; }
+.hunt-card__gross b { color: var(--green); font-size: 17px; }
+.hunt-card__gross em span { display: block; white-space: nowrap; color: inherit; font-size: inherit; }
+.hunt-card__gross em { display: block; font-style: normal; font-size: 11.5px; color: var(--green); font-weight: 600; line-height: 1.3; }
+.hunt-card__actions { grid-area: act; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.hunt-card__actions .btn { white-space: nowrap; }
+/* Rows: one car per line. The layout follows the list's own width (the sidebar and filters take space too). */
+@container (min-width: 600px) {
+  .hunt__list--rows .hunt-card { grid-template-columns: 140px minmax(0, 1fr) auto; grid-template-areas: "img main act" "img money money"; }
+  .hunt__list--rows .hunt-card__actions { grid-template-columns: 1fr; }
+}
+@container (min-width: 900px) {
+  .hunt__list--rows .hunt-card { grid-template-columns: 150px minmax(0, 1fr) minmax(330px, auto) auto; grid-template-areas: "img main money act"; gap: 16px; }
+  .hunt__list--rows .hunt-card__money { background: none; padding: 0; gap: 16px; }
+}
+/* Cards: as many side by side as fit. */
+.hunt__list--cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); align-items: stretch; }
+.hunt__list--cards > :not(.hunt-card) { grid-column: 1 / -1; }
+.hunt__list--cards .hunt-card { grid-template-columns: minmax(0, 1fr); grid-template-areas: "img" "main" "money" "act"; align-content: start; align-items: start; }
+.hunt__list--cards .hunt-card__img { aspect-ratio: 16 / 10; }
+.hunt__list--cards .hunt-card__money { grid-template-columns: 1fr 1fr; margin-top: auto; }
+.hunt__list--cards .hunt-card__gross { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 6px; }
+.hunt__mode { display: grid; grid-template-columns: 1fr 1fr; background: var(--bg-soft); border-radius: 10px; padding: 3px; gap: 3px; }
+.hunt__mode button { border: 0; background: none; padding: 8px 6px; border-radius: 8px; font-weight: 600; font-size: 14px; color: var(--ink-2); }
+.hunt__mode button.on { background: #fff; color: var(--ink); box-shadow: var(--shadow-sm); }
+.hunt__ask { display: grid; gap: 10px; }
+.hunt__ask textarea { width: 100%; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; font: inherit; font-size: 14.5px; resize: vertical; min-height: 110px; }
+.hunt__ask p { margin: 0; }
+.hunt__understood { display: grid; gap: 6px; }
+.hunt-sum { background: var(--graphite); color: #fff; border-radius: var(--radius); padding: 16px 18px; container-type: inline-size; }
+.hunt-sum h2 { margin: 0 0 12px; font-size: 16px; line-height: 1.4; }
+.hunt-sum h2 .muted { color: rgba(255,255,255,.65); font-weight: 500; font-size: 14px; }
+.hunt-sum dl { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@container (min-width: 560px) { .hunt-sum dl { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.hunt-sum dl div { background: rgba(255,255,255,.07); border-radius: var(--radius-sm); padding: 10px 12px; min-width: 0; }
+.hunt-sum dt { font-size: 12.5px; color: rgba(255,255,255,.7); }
+.hunt-sum dd { margin: 2px 0 0; font-size: 19px; font-weight: 700; white-space: nowrap; }
+.hunt-sum__net dd { color: #5fd6a4; }
+.hunt-sum__net em { display: block; font-style: normal; font-size: 12px; color: #5fd6a4; }
+.hunt__bar .seg svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; vertical-align: -3px; }
+.hunt__bar .seg button { display: inline-flex; gap: 6px; align-items: center; }
 .flip__speed--fast { color: var(--green); }
 .flip__speed--medium { color: var(--orange-ink); }
 .flip__speed--slow { color: #b42318; }
 .flip__speed--unknown { color: var(--ink-3); }
 
 .flip { display: grid; gap: 18px; }
-.flip__body { display: grid; gap: 16px; }
+.flip__body { display: grid; gap: 16px; min-width: 0; }
+.flip > *, .flip__body > *, .flip__grid > * { min-width: 0; }
 .flip__car { display: flex; gap: 16px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
 .flip__car img { width: 160px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-sm); }
 .flip__car h2 { margin: 0 0 4px; font-size: 20px; }
@@ -928,6 +970,16 @@ button { cursor: pointer; }
 .flip__ask { background: rgba(255,255,255,.08); border-radius: var(--radius-sm); padding: 10px 12px; margin-top: 10px !important; }
 .flip__verdict.is-good .flip__ask { background: rgba(18,128,92,.35); }
 .flip__verdict.is-bad .flip__ask { background: rgba(180,35,24,.35); }
+.flip__verdict.is-warn .flip__ask { background: rgba(255,150,40,.28); }
+.flip__range { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 18px; }
+.flip__range > div { display: grid; }
+.flip__range small { font-size: 13px; opacity: .75; }
+.flip__range > div:first-child:not(:last-child) strong { color: #fff; }
+.flip__range i { font-style: normal; font-size: 28px; opacity: .5; padding-bottom: 8px; }
+.flip__market { overflow: hidden; }
+.flip__overview.intel--light { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.flip__overview .makes-list li { grid-template-columns: 24px minmax(70px, 110px) minmax(0, 1fr) auto; }
+@media (max-width: 1000px) { .flip__overview.intel--light { grid-template-columns: 1fr; } }
 .flip__bar { display: flex; gap: 3px; height: 36px; border-radius: 10px; overflow: hidden; font-size: 13px; }
 .flip__seg { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 8px; white-space: nowrap; overflow: hidden; color: #fff; min-width: 0; }
 .flip__seg--buy { background: var(--navy-3); }
@@ -953,13 +1005,15 @@ button { cursor: pointer; }
   .hunt__filter-btn { display: inline-flex; }
   .hunt__filters { display: none; position: static; }
   .hunt__filters.open { display: grid; }
-  .hunt-card { grid-template-columns: 110px minmax(0, 1fr); }
-  .hunt-card__img { width: 110px; }
-  .hunt-card__money, .hunt-card__actions { grid-column: 1 / -1; }
-  .hunt-card__actions { grid-template-columns: 1fr 1fr; }
   .flip__grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
+  .flip__costs li { grid-template-columns: minmax(0, 1fr) 96px 70px; }
+  .flip__costs li .check { grid-column: 1 / -1; }
+  .flip__costs li select { grid-column: 1; justify-self: start; }
+  .flip__costs li:not(:has(select)) input:not([type=checkbox]) { grid-column: 2; }
+  .flip__verdict { padding: 18px; }
+  .flip__range i { display: none; }
   .flip__car { flex-direction: column; align-items: stretch; }
   .flip__car img { width: 100%; }
   .flip__costs li { grid-template-columns: minmax(0, 1fr) 84px 70px; }
@@ -1155,7 +1209,10 @@ button { cursor: pointer; }
   .inv-board { grid-template-columns: 1fr; }
   .tasks__add { grid-template-columns: 1fr 1fr; }
   .photos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .hunt__sort { flex-wrap: wrap; }
+  .hunt__sort { flex-wrap: wrap; width: 100%; }
+  .hunt__sort .field--inline { flex: 1 1 100%; }
+  .hunt__sort .field--inline select { flex: 1; min-width: 0; }
+  .hunt__bar .seg button span { display: none; }
 }
 .dealer-nav__tabs a { white-space: nowrap; }
 @media (max-width: 560px) {
@@ -1664,6 +1721,18 @@ html.st-active .header { transform: translateY(-100%); }
   .side__nav a.on .side__ic { stroke: var(--orange); }
   .side__me { margin-top: auto; border-top: 1px solid rgba(255,255,255,.08); border-radius: 0 0 10px 10px; padding-top: 16px; }
   .side__me small { display: block; font-size: 12px; font-weight: 500; color: #8a909a; }
+  .side__brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .side__fold { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border: 0; border-radius: 8px; background: rgba(255,255,255,.06); color: #c5cad3; cursor: pointer; transition: background .15s, transform .25s; }
+  .side__fold:hover { background: rgba(255,255,255,.12); color: #fff; }
+  .side__fold .side__ic { width: 18px; height: 18px; transform: scaleX(-1); }
+  .side, html.has-side body { transition: width .25s var(--ease), padding .25s var(--ease); }
+  /* Collapsed: an icon rail. */
+  html.side-mini { --side-w: 72px; }
+  html.side-mini .side { padding-inline: 10px; }
+  html.side-mini .side__brand { flex-direction: column; padding: 0 0 14px; }
+  html.side-mini .side__brand .brand, html.side-mini .side__who, html.side-mini .side__label { display: none; }
+  html.side-mini .side__fold .side__ic { transform: none; }
+  html.side-mini .side__nav a, html.side-mini .side__me { justify-content: center; padding: 11px 0; }
 }
 
 /* ===== Hero v2: centred copy over a cinematic front view (reference mockup) ===== */

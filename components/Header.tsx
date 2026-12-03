@@ -9,7 +9,7 @@ import AppSidebar from "./AppSidebar";
 // The site leads with the dealer tools; buyer pages are linked from the footer ("לקונים").
 const LINKS: { href: string; label: string; badge?: string; accent?: boolean }[] = [
   { href: "/dealer", label: "ציד עסקאות" },
-  { href: "/dealer/calculator", label: "מחשבון עסקה" },
+  { href: "/dealer/calculator", label: "מחשבון ושווי שוק" },
   { href: "/dealer/inventory", label: "מלאי" },
   { href: "/dealer/leads", label: "לידים" },
   { href: "/market", label: "מחירי שוק" },
@@ -33,6 +33,8 @@ export default function Header({ solid = false }: { solid?: boolean }) {
   const path = usePathname();
   const current = (l: { href: string }) => (path === l.href ? "page" : undefined);
   const app = !!account && APP_PAGES.test(path ?? "");
+  // Signed in, market prices live inside the calculator ("מחשבון ושווי שוק").
+  const links = account ? LINKS.filter((l) => l.href !== "/market") : LINKS;
   useEffect(() => {
     document.documentElement.classList.toggle("has-side", app);
     return () => document.documentElement.classList.remove("has-side");
@@ -50,7 +52,7 @@ export default function Header({ solid = false }: { solid?: boolean }) {
       <div className="container header__in">
         <Brand />
         <nav className="nav" aria-label="ניווט ראשי">
-          {LINKS.map((l) => <Link key={l.label} href={l.href} aria-current={current(l)}>{l.label}{l.badge && <span className="nav-badge">{l.badge}</span>}</Link>)}
+          {links.map((l) => <Link key={l.label} href={l.href} aria-current={current(l)}>{l.label}{l.badge && <span className="nav-badge">{l.badge}</span>}</Link>)}
         </nav>
         <div className="header__actions">
           <div className="header__auth">
@@ -70,7 +72,7 @@ export default function Header({ solid = false }: { solid?: boolean }) {
       </div>
       {open && (
         <nav className="mobile-nav" aria-label="ניווט נייד" onClick={() => setOpen(false)}>
-          {LINKS.map((l) => <Link key={l.label} href={l.href} aria-current={current(l)}>{l.label}</Link>)}
+          {links.map((l) => <Link key={l.label} href={l.href} aria-current={current(l)}>{l.label}</Link>)}
           {account ? <Link href="/account">החשבון שלי</Link> : <Link href="/login">התחברות / הרשמה</Link>}
           <Link href="/buyers" className="mobile-nav__minor">לקונים: חיפוש רכב לעצמכם</Link>
         </nav>

@@ -194,20 +194,23 @@ function estimate(target: Listing, idx: Index, nowYear: number): MarketEstimate 
       comparables: kept.length,
       method: "comparables",
       confidence: Math.round(confidence * 100) / 100,
+      // Cheapest believable ask: the bottom 3% of the adjusted comparables, kept between 70% and 80% of the estimate.
+      // Below it a listing is suspicious (fault, accident, a down payment posted as the price, bait).
+      floor: Math.round(Math.max(est * 0.7, Math.min(est * 0.8, Math.exp(wQuantile(kept, 0.03))))),
     };
   }
 
   // Too few comparables: the model's own depreciation line, then the catalogue new price.
   if (g && g.cars.some((c) => !sameCar(c) && !c.isNew)) {
     const est = Math.exp(g.a + dot(g.b, xt));
-    return { estimate: Math.round(est), low: Math.round(est * 0.88), high: Math.round(est * 1.12), comparables: comps.length, method: "depreciation", confidence: 0.2 };
+    return { estimate: Math.round(est), low: Math.round(est * 0.88), high: Math.round(est * 1.12), comparables: comps.length, method: "depreciation", confidence: 0.2, floor: Math.round(est * 0.8) };
   }
   const cat = findCatalogModel(target.make, target.model) ?? findCatalogModel(target.make, canonModel(target.make, target.model));
   const newPrice = cat?.newPrice ?? target.price * Math.exp(-dot(idx.global, xt)); // unknown model: assume the ask is fair
   const est = newPrice * Math.exp(dot(idx.global, xt));
   return {
     estimate: Math.round(est), low: Math.round(est * 0.88), high: Math.round(est * 1.12),
-    comparables: comps.length, method: "depreciation", confidence: cat ? 0.15 : 0,
+    comparables: comps.length, method: "depreciation", confidence: cat ? 0.15 : 0, floor: Math.round(est * 0.8),
   };
 }
 

@@ -7,12 +7,19 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseBrowser";
 import { newTaskId } from "@/lib/dealerTypes";
 import { dealerFetch } from "./useDealer";
+import ValueChart, { type Point } from "@/components/ValueChart";
+import MarketChart from "@/components/MarketChart";
+import type { MakeInsight } from "@/lib/insights";
+
+/** Market overview for the empty calculator (what the old "market prices" page showed). */
+export interface MarketView { chart: MakeInsight[]; bestMakes: MakeInsight[]; total: number }
 
 interface FlipData {
   listing: null | { id: string; title: string; make: string; model: string; year: number; km: number; hand?: number; price: number; city?: string; imageUrl?: string; sourceUrl?: string; testValidUntil?: string };
   car: { make: string; model: string; year: number; km?: number; hand?: number };
-  value: { estimate: number; low: number; high: number; recommended: number; comparables: number; basis: string; adjustments: { label: string; pct: number }[] };
+  value: { estimate: number; low: number; high: number; floor: number; recommended: number; comparables: number; basis: string; adjustments: { label: string; pct: number }[] };
   liquidity: Liquidity;
+  points: Point[];
 }
 
 const YEARS = Array.from({ length: 25 }, (_, i) => new Date().getFullYear() - i);
@@ -28,7 +35,7 @@ function loadRows(): Row[] {
   return COST_PRESETS.map((c) => ({ ...c, amount: saved[c.key] ?? c.amount, qty: c.unit ? 1 : undefined, on: ["test", "wash", "transfer", "ads"].includes(c.key) }));
 }
 
-export default function FlipCalculator({ index, listingId }: { index: Record<string, string[]>; listingId?: string }) {
+export default function FlipCalculator({ index, listingId, market }: { index: Record<string, string[]>; listingId?: string; market?: MarketView }) {
   const makes = useMemo(() => Object.keys(index).sort((a, b) => makeHe(a).localeCompare(makeHe(b), "he")), [index]);
   const [f, setF] = useState({ make: "", model: "", year: "", km: "", hand: "2", ownership: "private", accidents: "none" });
   const [state, setState] = useState<{ kind: "idle" | "busy" | "ok" | "err"; msg?: string; d?: FlipData }>({ kind: listingId ? "busy" : "idle" });
@@ -131,6 +138,8 @@ export default function FlipCalculator({ index, listingId }: { index: Record<str
         </form>
       )}
 
+      {!d && state.kind !== "busy" && market && <MarketOverview m={market} />}
+
       {state.kind === "busy" && listingId && <div className="skeleton" style={{ height: 220 }} />}
       {state.kind === "err" && <p className="form-msg form-msg--err" role="alert">{state.msg}</p>}
 
@@ -151,14 +160,30 @@ export default function FlipCalculator({ index, listingId }: { index: Record<str
             </div>
           )}
 
-          <div className={`flip__verdict ${ask ? (res.gapToAsk! <= 0 ? "is-good" : "is-bad") : ""}`}>
-            <span>מחיר קנייה מקסימלי</span>
-            <strong className="num">{ils(res.maxBuy)}</strong>
-            <p>כדי להשאיר רווח של <b className="num">{ils(profit)}</b> אחרי הוצאות הכנה של <b className="num">{ils(res.costs)}</b>, במכירה ב־<b className="num">{ils(sale)}</b>.</p>
-            {ask > 0 && (res.gapToAsk! <= 0
-              ? <p className="flip__ask">✓ במחיר המבוקש ({ils(ask)}) נשאר רווח של <b className="num">{ils(res.profitAtAsk!)}</b>. העסקה עומדת ביעד.</p>
-              : <p className="flip__ask">המוכר מבקש {ils(ask)}, כלומר <b className="num">{ils(res.gapToAsk!)}</b> מעל המקסימום. במחיר הזה הרווח יהיה {ils(res.profitAtAsk!)}. נסו להוריד או לוותר.</p>)}
-          </div>
+          {(() => {
+            const floor = d.value.floor;
+            const noRoom = floor >= res.maxBuy; // even the cheapest believable price leaves less than the target profit
+            const suspicious = ask > 0 && ask < floor;
+            return (
+              <div className={`flip__verdict ${ask ? (suspicious ? "is-warn" : res.gapToAsk! <= 0 ? "is-good" : "is-bad") : ""}`}>
+                <span>טווח קנייה</span>
+                <div className="flip__range">
+                  {!noRoom && <><div><small>מינימום סביר</small><strong className="num">{ils(floor)}</strong></div><i aria-hidden>←</i></>}
+                  <div><small>מקסימום</small><strong className="num">{ils(res.maxBuy)}</strong></div>
+                </div>
+                <p>
+                  {noRoom
+                    ? <>גם במחיר הנמוך הסביר בשוק (<b className="num">{ils(floor)}</b>) לא נשאר הרווח שביקשתם. כדאי להוריד את יעד הרווח, לבדוק את מחיר המכירה או לוותר.</>
+                    : <>מתחת ל־<b className="num">{ils(floor)}</b> המחיר כבר חשוד: כך מוצעים רק רכבים עם תקלה, תאונה או מודעה לא אמינה. מעל <b className="num">{ils(res.maxBuy)}</b> לא נשאר רווח של <b className="num">{ils(profit)}</b> אחרי הכנה של <b className="num">{ils(res.costs)}</b> ומכירה ב־<b className="num">{ils(sale)}</b>.</>}
+                </p>
+                {ask > 0 && (suspicious
+                  ? <p className="flip__ask">⚠ מחיר חשוד: {ils(ask)} נמוך מהמחיר הסביר בשוק. לבדוק היטב לפני קנייה (בדיקה במכון, היסטוריית טיפולים ותאונות).</p>
+                  : res.gapToAsk! <= 0
+                  ? <p className="flip__ask">✓ במחיר המבוקש ({ils(ask)}) נשאר רווח של <b className="num">{ils(res.profitAtAsk!)}</b>. העסקה עומדת ביעד.</p>
+                  : <p className="flip__ask">המוכר מבקש {ils(ask)}, כלומר <b className="num">{ils(res.gapToAsk!)}</b> מעל המקסימום. במחיר הזה הרווח יהיה {ils(res.profitAtAsk!)}. נסו להוריד או לוותר.</p>)}
+              </div>
+            );
+          })()}
 
           {parts.length > 0 && (
             <div className="flip__bar" aria-hidden>
@@ -166,11 +191,19 @@ export default function FlipCalculator({ index, listingId }: { index: Record<str
             </div>
           )}
 
+          {d.points.length >= 3 && (
+            <section className="flip__box flip__market">
+              <h3>איפה הרכב עומד בשוק</h3>
+              <p className="muted">{d.value.comparables} רכבים דומים שמוצעים עכשיו · שווי שוק <b className="num">{ils(d.value.estimate)}</b> · טווח מחירים רגיל {ils(d.value.low)}–{ils(d.value.high)}</p>
+              <ValueChart points={d.points} mine={{ price: ask || sale, km: d.listing?.km || d.car.km, year: d.car.year }} low={d.value.low} high={d.value.high} />
+            </section>
+          )}
+
           <div className="flip__grid">
             <section className="flip__box">
               <h3>מחיר מכירה צפוי</h3>
               <label className="field"><span>תמכרו ב־ (₪)</span><input inputMode="numeric" value={numFmt(sale)} onChange={(e) => setSale(n(e.target.value))} /></label>
-              <p className="muted">שווי שוק <b className="num">{ils(d.value.estimate)}</b> · טווח {ils(d.value.low)}–{ils(d.value.high)} · לפי {d.value.comparables} רכבים דומים. הצענו מחיר מושך מעט מתחת לשווי.</p>
+              <p className="muted">הצענו מחיר מושך, מעט מתחת לשווי השוק ({ils(d.value.estimate)}), כדי שהרכב יימכר מהר.</p>
               {d.value.adjustments.length > 0 && <p className="muted">כולל: {d.value.adjustments.map((a) => `${a.label} (${a.pct > 0 ? "+" : ""}${a.pct}%)`).join(" · ")}</p>}
               <div className={`flip__speed flip__speed--${d.liquidity.speed}`}>
                 <b>{SPEED_HE[d.liquidity.speed]}</b>
@@ -211,6 +244,33 @@ export default function FlipCalculator({ index, listingId }: { index: Record<str
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function MarketOverview({ m }: { m: MarketView }) {
+  const top = Math.max(...m.bestMakes.map((x) => x.avgDiscountPct), 1);
+  return (
+    <div className="flip__overview intel--light">
+      <section className="flip__box">
+        <h3>מחיר מבוקש מול שווי שוק</h3>
+        <p className="muted">ממוצע לפי יצרן, מתוך {m.total.toLocaleString("he-IL")} מודעות שנותחו</p>
+        <MarketChart data={m.chart} compact />
+      </section>
+      <section className="flip__box">
+        <h3>היצרנים עם ההזדמנויות הטובות ביותר</h3>
+        <p className="muted">פער ממוצע מתחת לשווי השוק</p>
+        <ol className="makes-list">
+          {m.bestMakes.map((x, i) => (
+            <li key={x.make}>
+              <span className="rank num">{String(i + 1).padStart(2, "0")}</span>
+              <span>{makeHe(x.make)}</span>
+              <span className="bar"><i style={{ width: `${Math.max(4, (x.avgDiscountPct / top) * 100)}%` }} /></span>
+              <span className="val num">{x.avgDiscountPct.toFixed(1)}%</span>
+            </li>
+          ))}
+        </ol>
+      </section>
     </div>
   );
 }

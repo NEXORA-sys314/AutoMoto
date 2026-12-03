@@ -32,6 +32,8 @@ export interface Valuation {
   /** Price effects of the extra details, for the explanation. */
   adjustments: { label: string; pct: number }[];
   points: MarketPoint[];
+  /** The cheapest believable asking price for this car: below it a listing is suspicious (fault, accident, bait). */
+  floor: number;
 }
 
 // White, silver, grey and black sell best in Israel; other colours take longer to sell.
@@ -76,15 +78,17 @@ export function valueCar(input: ValuationInput, pool: Listing[], now = new Date(
   const real = same.filter((l) => !l.id.startsWith("demo-"));
   const comps = real.length >= 3 ? real : same;
 
-  let estimate: number, low: number, high: number, basis: Valuation["basis"];
+  let estimate: number, low: number, high: number, floor: number, basis: Valuation["basis"];
   const m = comps.length >= 3 ? estimateMarket(target, pool, now) : null;
   if (m && m.method === "comparables") {
     // Same engine as the dealer tools: unified names, no new cars or duplicates, per-model depreciation.
     ({ estimate, low, high } = m);
+    floor = m.floor ?? estimate * 0.8;
     basis = "comparables";
   } else if (findCatalogModel(input.make, input.model)) {
     const m = estimateMarket(target, [], now);
     ({ estimate, low, high } = m);
+    floor = m.floor ?? estimate * 0.8;
     basis = "depreciation";
   } else {
     return null;
@@ -92,7 +96,7 @@ export function valueCar(input: ValuationInput, pool: Listing[], now = new Date(
 
   const adjustments = detailAdjustments(input);
   const factor = adjustments.reduce((m, a) => m * (1 + a.pct / 100), 1);
-  estimate *= factor; low *= factor; high *= factor;
+  estimate *= factor; low *= factor; high *= factor; floor *= factor;
 
   const similar = [...same]
     .sort((a, b) => Math.abs(a.year - input.year) - Math.abs(b.year - input.year) || Math.abs((a.km || 0) - (input.km || 0)) - Math.abs((b.km || 0) - (input.km || 0)))
@@ -106,7 +110,7 @@ export function valueCar(input: ValuationInput, pool: Listing[], now = new Date(
   const close = comps.filter((c) => Math.abs(c.year - input.year) <= 1);
   const ref = close.length >= 3 ? close : comps;
   const cheaperThanPct = ref.length ? Math.round((ref.filter((c) => c.price > recommended).length / ref.length) * 100) : 0;
-  return { estimate: r(estimate), low: r(low), high: r(high), basis, comparables: comps.length, similar, recommended, cheaperThanPct, adjustments, points };
+  return { estimate: r(estimate), low: r(low), high: r(high), basis, comparables: comps.length, similar, recommended, cheaperThanPct, adjustments, points, floor: r(floor) };
 }
 
 /** Makes and their models available in the pool, for the calculator's dropdowns. */

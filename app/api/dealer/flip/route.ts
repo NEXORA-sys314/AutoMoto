@@ -47,7 +47,8 @@ export async function POST(req: Request) {
       price: listing.price, city: listing.city, imageUrl: listing.imageUrl ?? listing.images?.[0], sourceUrl: listing.sourceUrl, testValidUntil: listing.testValidUntil,
     },
     car,
-    value: { estimate: v.estimate, low: v.low, high: v.high, recommended: v.recommended, comparables: v.comparables, basis: v.basis, adjustments: v.adjustments },
+    value: { estimate: v.estimate, low: v.low, high: v.high, floor: v.floor, recommended: v.recommended, comparables: v.comparables, basis: v.basis, adjustments: v.adjustments },
+    points: v.points.slice(0, 150),
     liquidity: liquidityFor(car, pool, new Date(), listing?.id),
   });
 }

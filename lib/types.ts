@@ -74,6 +74,8 @@ export interface MarketEstimate {
   method: "comparables" | "depreciation";
   /** 0..1: how many close comparables there are and how well they agree. */
   confidence?: number;
+  /** The cheapest price similar cars sensibly sell for: below it an ask is suspicious (damage, a payment, a typo). */
+  floor?: number;
 }
 
 export type DealRating = "great" | "good" | "fair" | "high";
