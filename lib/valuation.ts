@@ -1,5 +1,6 @@
 import type { Fuel, Gearbox, Listing, ScoredListing } from "./types";
-import { adjustPrice, estimateMarket } from "./market";
+import { estimateMarket } from "./market";
+import { canonKey, canonMake } from "./carNames";
 import { scoreListing } from "./scoring";
 import { findCatalogModel } from "./data/catalog";
 
@@ -57,8 +58,6 @@ export function attractivePrice(v: number): number {
   return Math.floor(v / 1000) * 1000 - 100;
 }
 
-function median(xs: number[]) { const s = [...xs].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
-const q = (xs: number[], p: number) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
 
 /**
  * Value a car the user owns from the listings currently on the market:
@@ -68,22 +67,20 @@ const q = (xs: number[], p: number) => { const s = [...xs].sort((a, b) => a - b)
 export function valueCar(input: ValuationInput, pool: Listing[], now = new Date()): Valuation | null {
   const target: Listing = {
     id: "valuation", source: "manual", title: "", make: input.make, model: input.model,
-    year: input.year, price: 0, km: input.km ?? 0, hand: input.hand, postedAt: now.toISOString(),
+    year: input.year, price: 0, km: input.km ?? 0, hand: input.hand, fuel: input.fuel, postedAt: now.toISOString(),
   };
-  let same = pool.filter((l) =>
-    l.price > 0 && l.make.toLowerCase() === input.make.toLowerCase() && l.model.toLowerCase() === input.model.toLowerCase() && Math.abs(l.year - input.year) <= 4);
+  const key = canonKey(input);
+  let same = pool.filter((l) => l.price > 0 && Math.abs(l.year - input.year) <= 4 && canonKey(l) === key);
   // Prefer the same engine type when there are enough of them (a hybrid and a petrol Corolla differ).
   if (input.fuel) { const f = same.filter((l) => l.fuel === input.fuel); if (f.length >= 3) same = f; }
   const real = same.filter((l) => !l.id.startsWith("demo-"));
   const comps = real.length >= 3 ? real : same;
 
-  const handAdj = (h?: number) => 1 - ((h ?? 1) - 1) * 0.04;
   let estimate: number, low: number, high: number, basis: Valuation["basis"];
-  if (comps.length >= 3) {
-    const adjusted = comps.map((c) => (adjustPrice(c, target) * handAdj(input.hand)) / handAdj(c.hand));
-    estimate = median(adjusted);
-    low = Math.min(q(adjusted, 0.25), estimate * 0.93);
-    high = Math.max(q(adjusted, 0.75), estimate * 1.07);
+  const m = comps.length >= 3 ? estimateMarket(target, pool, now) : null;
+  if (m && m.method === "comparables") {
+    // Same engine as the dealer tools: unified names, no new cars or duplicates, per-model depreciation.
+    ({ estimate, low, high } = m);
     basis = "comparables";
   } else if (findCatalogModel(input.make, input.model)) {
     const m = estimateMarket(target, [], now);
@@ -114,15 +111,18 @@ export function valueCar(input: ValuationInput, pool: Listing[], now = new Date(
 
 /** Makes and their models available in the pool, for the calculator's dropdowns. */
 export function makeModelIndex(pool: Listing[]): Record<string, string[]> {
-  const map = new Map<string, Map<string, number>>();
+  // One entry per model even when sites spell it differently ("Elantra" / "אלנטרה"): the commonest spelling.
+  const map = new Map<string, Map<string, { n: number; names: Map<string, number> }>>();
   for (const l of pool) {
-    const models = map.get(l.make) ?? new Map();
-    models.set(l.model, (models.get(l.model) ?? 0) + 1);
-    map.set(l.make, models);
+    const make = canonMake(l.make), k = canonKey(l);
+    const models = map.get(make) ?? new Map();
+    const e = models.get(k) ?? { n: 0, names: new Map() };
+    e.n++; e.names.set(l.model, (e.names.get(l.model) ?? 0) + 1);
+    models.set(k, e); map.set(make, models);
   }
   const out: Record<string, string[]> = {};
   for (const [make, models] of [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-    out[make] = [...models.entries()].sort((a, b) => b[1] - a[1]).map(([m]) => m);
+    out[make] = [...models.values()].sort((a, b) => b.n - a.n).map((e) => [...e.names.entries()].sort((a, b) => b[1] - a[1])[0][0]);
   }
   return out;
 }

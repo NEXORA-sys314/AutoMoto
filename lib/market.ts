@@ -1,74 +1,217 @@
 import type { Listing, MarketEstimate } from "./types";
 import { findCatalogModel } from "./data/catalog";
+import { canonKey, canonModel, prevOwnershipOf, trimOf } from "./carNames";
+
+/**
+ * Market value of a used car, read from the cars for sale right now.
+ *
+ * 1. Names are unified (Hebrew/English, spacing, fuel words) so "קשקאי" and "Qashqai" are one model.
+ * 2. New cars (no mileage, this or last model year) and the same car listed on two sites are left out
+ *    of the comparables: they would pull used prices up or count one car twice.
+ * 3. How price falls with age, mileage, owners and a rental/lease past is learned from all listings,
+ *    then per model where there are enough of them (a Picanto and a Land Cruiser age differently).
+ * 4. Each comparable is moved to the target's year, mileage and owners with those rates; the closest
+ *    ones (same trim, fuel, year and mileage) count most, outliers are dropped and the weighted
+ *    median is the estimate.
+ * Backtested on 20k live listings: see docs/MARKET_RESEARCH.md.
+ */
 
 const KM_PER_YEAR = 15000;
 
-function median(xs: number[]): number {
-  const s = [...xs].sort((a, b) => a - b);
-  const mid = Math.floor(s.length / 2);
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+interface Car {
+  l: Listing; key: string; year: number; km: number; kmKnown: boolean; hand: number;
+  fuel?: string; trim?: string; lease: number; rental: number; y: number; isNew: boolean; dupOf?: string;
+}
+interface Group { cars: Car[]; b: number[]; a: number }
+interface Index { groups: Map<string, Group>; byId: Map<string, Car>; global: number[]; memo: Map<string, MarketEstimate> }
+
+// Feature vector: age (years), mileage (10k km), extra owners, ex-lease, ex-rental.
+const NF = 5;
+function feats(c: Pick<Car, "year" | "km" | "kmKnown" | "hand" | "lease" | "rental">, nowYear: number): number[] {
+  const age = Math.max(0, nowYear - c.year);
+  const km = c.kmKnown ? c.km : age * KM_PER_YEAR;
+  return [age, km / 10000, Math.max(0, c.hand - 1), c.lease, c.rental];
 }
 
-/** Normalize a comparable's price to the target's year/km so medians are fair. */
-export function adjustPrice(comp: Listing, target: Listing): number {
-  const yearAdj = Math.pow(1 / 0.87, target.year - comp.year);
-  // Unknown mileage (0) on either side: no adjustment.
-  const kmDiff = comp.km > 0 && target.km > 0 ? (comp.km - target.km) / KM_PER_YEAR : 0; // in "years of driving"
-  const kmAdj = 1 + kmDiff * 0.03;
-  return comp.price * yearAdj * kmAdj;
+function fuelOf(l: Listing): string | undefined {
+  if (l.fuel) return l.fuel === "plugin_hybrid" ? "phev" : l.fuel;
+  const m = l.model?.toLowerCase() ?? "";
+  if (/\bphev\b|plug/.test(m)) return "phev";
+  if (/\bhev\b|hybrid/.test(m)) return "hybrid";
+  if (/\b(bev|ev)\b/.test(m)) return "electric";
+  return undefined;
 }
 
-/**
- * Estimate the fair price for a listing. Uses comparables from the current
- * pool (same make/model, year ±2); falls back to a depreciation curve.
- */
-const indexes = new WeakMap<Listing[], Map<string, Listing[]>>();
-const keyOf = (l: Pick<Listing, "make" | "model">) => `${l.make.toLowerCase()}|${l.model.toLowerCase()}`;
+function prepare(l: Listing, nowYear: number): Car {
+  const own = prevOwnershipOf(l);
+  return {
+    l, key: canonKey(l), year: l.year, km: l.km, kmKnown: l.km > 500, hand: l.hand ?? 1, fuel: fuelOf(l), trim: trimOf(l),
+    lease: own === "lease" ? 1 : 0, rental: own === "rental" ? 1 : 0, y: Math.log(l.price),
+    // A dealer listing with no mileage for this or last model year is a new car, not a used one.
+    isNew: l.km <= 500 && l.year >= nowYear - 1,
+  };
+}
 
-function byModel(pool: Listing[]): Map<string, Listing[]> {
-  let idx = indexes.get(pool);
-  if (!idx) {
-    idx = new Map();
-    for (const l of pool) {
-      const k = keyOf(l);
-      const arr = idx.get(k);
-      if (arr) arr.push(l); else idx.set(k, [l]);
-    }
-    indexes.set(pool, idx);
+/** Solve A x = b (small, symmetric positive definite) by Gaussian elimination. */
+function solve(A: number[][], b: number[]): number[] {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let i = 0; i < n; i++) {
+    let p = i;
+    for (let r = i + 1; r < n; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r;
+    [M[i], M[p]] = [M[p], M[i]];
+    if (Math.abs(M[i][i]) < 1e-12) continue;
+    for (let r = 0; r < n; r++) if (r !== i) { const f = M[r][i] / M[i][i]; for (let c = i; c <= n; c++) M[r][c] -= f * M[i][c]; }
   }
+  return M.map((r, i) => (Math.abs(r[i]) < 1e-12 ? 0 : r[n] / r[i]));
+}
+
+/** Within-model least squares: X'X and X'y on features centred on each model's mean. */
+function moments(cars: Car[], nowYear: number) {
+  const X = cars.map((c) => feats(c, nowYear));
+  const mx = Array.from({ length: NF }, (_, j) => X.reduce((s, x) => s + x[j], 0) / X.length);
+  const my = cars.reduce((s, c) => s + c.y, 0) / cars.length;
+  const XtX = Array.from({ length: NF }, () => new Array(NF).fill(0)), Xty = new Array(NF).fill(0);
+  X.forEach((x, i) => {
+    const d = x.map((v, j) => v - mx[j]), dy = cars[i].y - my;
+    for (let a = 0; a < NF; a++) { Xty[a] += d[a] * dy; for (let b = 0; b < NF; b++) XtX[a][b] += d[a] * d[b]; }
+  });
+  return { XtX, Xty, mx, my };
+}
+
+// Sensible priors where the data is thin: ~12%/year, ~1.5% per 10k km, ~3% per extra owner.
+const PRIOR = [-0.12, -0.015, -0.03, -0.02, -0.04];
+const PRIOR_W = 40; // pseudo-cars behind each per-model rate
+
+const indexes = new WeakMap<Listing[], Map<number, Index>>();
+
+function buildIndex(pool: Listing[], nowYear: number): Index {
+  const byId = new Map<string, Car>(), groups = new Map<string, Group>();
+  const seen = new Map<string, Car>();
+  const cars = pool.filter((l) => l.price > 0 && l.year > 1980).map((l) => prepare(l, nowYear));
+  // Real listings first so a demo car never stands in for a real one.
+  cars.sort((a, b) => Number(a.l.id.startsWith("demo-")) - Number(b.l.id.startsWith("demo-")));
+  for (const c of cars) {
+    byId.set(c.l.id, c);
+    if (c.kmKnown) {
+      // The same car on two sites: same model, year and mileage, price within 5%.
+      const sig = `${c.key}|${c.year}|${c.km}`, prev = seen.get(sig);
+      if (prev && Math.abs(prev.y - c.y) < 0.05) c.dupOf = prev.l.id; else seen.set(sig, c);
+    }
+    const g = groups.get(c.key);
+    if (g) g.cars.push(c); else groups.set(c.key, { cars: [c], b: PRIOR, a: 0 });
+  }
+  // Global rates from every model with a few used, real cars.
+  const used = (g: Group) => g.cars.filter((c) => !c.isNew && !c.dupOf && !c.l.id.startsWith("demo-"));
+  const A = Array.from({ length: NF }, () => new Array(NF).fill(0)), B = new Array(NF).fill(0);
+  for (const g of groups.values()) {
+    const u = used(g);
+    if (u.length < 3) continue;
+    const m = moments(u, nowYear);
+    for (let i = 0; i < NF; i++) { B[i] += m.Xty[i]; for (let j = 0; j < NF; j++) A[i][j] += m.XtX[i][j]; }
+  }
+  const tot = A[0][0] > 0 ? A : null;
+  const global = tot ? solve(A.map((r, i) => r.map((v, j) => v + (i === j ? PRIOR_W * 4 : 0))), B.map((v, i) => v + PRIOR_W * 4 * PRIOR[i])) : PRIOR;
+  // Per-model rates, pulled towards the global ones (ridge with PRIOR_W pseudo-observations).
+  for (const g of groups.values()) {
+    let u = used(g);
+    if (u.length < 3) u = g.cars.filter((c) => !c.isNew && !c.dupOf);
+    if (u.length < 2) { g.b = global; g.a = u.length ? u[0].y - dot(global, feats(u[0], nowYear)) : 0; continue; }
+    const m = moments(u, nowYear);
+    const n = u.length, lam = PRIOR_W;
+    const scale = m.XtX.map((r, i) => Math.max(r[i] / n, 0.05));
+    const b = solve(m.XtX.map((r, i) => r.map((v, j) => v + (i === j ? lam * scale[i] : 0))), m.Xty.map((v, i) => v + lam * scale[i] * global[i]));
+    // Cars don't get dearer with age, mileage or owners.
+    g.b = b.map((v, i) => (i < 3 ? Math.min(v, 0) : v));
+    g.a = m.my - dot(g.b, m.mx);
+  }
+  return { groups, byId, global, memo: new Map() };
+}
+const dot = (a: number[], b: number[]) => a.reduce((s, v, i) => s + v * b[i], 0);
+
+function indexFor(pool: Listing[], nowYear: number): Index {
+  let byYear = indexes.get(pool);
+  if (!byYear) { byYear = new Map(); indexes.set(pool, byYear); }
+  let idx = byYear.get(nowYear);
+  if (!idx) { idx = buildIndex(pool, nowYear); byYear.set(nowYear, idx); }
   return idx;
 }
 
+function wQuantile(xs: { v: number; w: number }[], q: number): number {
+  const s = [...xs].sort((a, b) => a.v - b.v), tot = s.reduce((t, x) => t + x.w, 0);
+  let acc = 0;
+  for (const x of s) { acc += x.w; if (acc >= q * tot) return x.v; }
+  return s[s.length - 1].v;
+}
+
 export function estimateMarket(target: Listing, pool: Listing[], now = new Date()): MarketEstimate {
-  const allComps = (byModel(pool).get(keyOf(target)) ?? []).filter(
-    (l) => l.id !== target.id && Math.abs(l.year - target.year) <= 2 && l.price > 0,
-  );
-  // Prefer real listings (imported or ingested) over generated demo data.
-  const real = allComps.filter((l) => !l.id.startsWith("demo-"));
-  const comps = real.length >= 3 ? real : allComps;
-  if (comps.length >= 3) {
-    const adjusted = comps.map((c) => adjustPrice(c, target));
-    const est = median(adjusted);
-    const sorted = adjusted.sort((a, b) => a - b);
-    const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
+  const nowYear = now.getFullYear();
+  const idx = indexFor(pool, nowYear);
+  // Listings in the pool are valued once per pool (the pool is cached for a few minutes).
+  const inPool = idx.byId.get(target.id)?.l === target;
+  const hit = inPool ? idx.memo.get(target.id) : undefined;
+  if (hit) return hit;
+  const m = estimate(target, idx, nowYear);
+  if (inPool) idx.memo.set(target.id, m);
+  return m;
+}
+
+function estimate(target: Listing, idx: Index, nowYear: number): MarketEstimate {
+  const t = idx.byId.get(target.id) ?? prepare(target, nowYear);
+  const g = idx.groups.get(t.key);
+  const xt = feats(t, nowYear);
+  const sameCar = (c: Car) => c.l.id === target.id || c.dupOf === target.id || (t.dupOf && (c.l.id === t.dupOf || c.dupOf === t.dupOf));
+  const near = (g?.cars ?? []).filter((c) => !sameCar(c) && c.isNew === t.isNew && !c.dupOf && Math.abs(c.year - t.year) <= 3);
+  const real = near.filter((c) => !c.l.id.startsWith("demo-"));
+  const comps = real.length >= 3 ? real : near;
+
+  if (g && comps.length >= 3) {
+    const pts = comps.map((c) => {
+      const v = c.y + dot(g.b, xt.map((x, i) => x - feats(c, nowYear)[i]));
+      let w = Math.exp(-Math.abs(c.year - t.year) / 1.5);
+      if (c.kmKnown && t.kmKnown) w *= Math.exp(-Math.abs(c.km - t.km) / 60000);
+      if (c.fuel && t.fuel && c.fuel !== t.fuel) w *= 0.15;
+      if (c.l.engineCc && target.engineCc && Math.abs(c.l.engineCc - target.engineCc) > 150) w *= 0.4;
+      if (c.trim && t.trim) w *= c.trim === t.trim ? 5 : 0.6;
+      return { v, w };
+    });
+    // Drop outliers: more than 3 robust standard deviations from the weighted median.
+    const med = wQuantile(pts, 0.5);
+    const mad = wQuantile(pts.map((p) => ({ v: Math.abs(p.v - med), w: p.w })), 0.5);
+    const lim = Math.max(0.1, 3 * 1.4826 * mad);
+    const kept = pts.filter((p) => Math.abs(p.v - med) <= lim);
+    const center = wQuantile(kept, 0.5);
+    const est = Math.exp(center);
+    const wSum = kept.reduce((s, p) => s + p.w, 0), wSq = kept.reduce((s, p) => s + p.w * p.w, 0);
+    const nEff = wSum * wSum / wSq;
+    const spread = wQuantile(kept.map((p) => ({ v: Math.abs(p.v - center), w: p.w })), 0.5) * 1.4826;
+    // 0..1: many close comparables that agree with each other.
+    const confidence = Math.max(0, Math.min(1, (1 - Math.exp(-nEff / 4)) * (1 - Math.min(1, spread / 0.25))));
+    const band = Math.max(0.05, spread);
     return {
       estimate: Math.round(est),
-      low: Math.round(Math.min(q(0.25), est * 0.93)),
-      high: Math.round(Math.max(q(0.75), est * 1.07)),
-      comparables: comps.length,
+      low: Math.round(est * Math.exp(-band)),
+      high: Math.round(est * Math.exp(band)),
+      comparables: kept.length,
       method: "comparables",
+      confidence: Math.round(confidence * 100) / 100,
     };
   }
-  const cat = findCatalogModel(target.make, target.model);
-  const age = Math.max(0, now.getFullYear() - target.year);
-  const newPrice = cat?.newPrice ?? target.price * Math.pow(1 / 0.87, age); // unknown model: assume listed price is fair
-  const kmExcess = target.km > 0 ? (target.km - age * KM_PER_YEAR) / KM_PER_YEAR : 0;
-  const est = newPrice * Math.pow(0.87, age) * (1 - Math.max(-0.05, kmExcess * 0.03)) * (1 - ((target.hand ?? 1) - 1) * 0.04);
+
+  // Too few comparables: the model's own depreciation line, then the catalogue new price.
+  if (g && g.cars.some((c) => !sameCar(c) && !c.isNew)) {
+    const est = Math.exp(g.a + dot(g.b, xt));
+    return { estimate: Math.round(est), low: Math.round(est * 0.88), high: Math.round(est * 1.12), comparables: comps.length, method: "depreciation", confidence: 0.2 };
+  }
+  const cat = findCatalogModel(target.make, target.model) ?? findCatalogModel(target.make, canonModel(target.make, target.model));
+  const newPrice = cat?.newPrice ?? target.price * Math.exp(-dot(idx.global, xt)); // unknown model: assume the ask is fair
+  const est = newPrice * Math.exp(dot(idx.global, xt));
   return {
-    estimate: Math.round(est),
-    low: Math.round(est * 0.88),
-    high: Math.round(est * 1.12),
-    comparables: comps.length,
-    method: "depreciation",
+    estimate: Math.round(est), low: Math.round(est * 0.88), high: Math.round(est * 1.12),
+    comparables: comps.length, method: "depreciation", confidence: cat ? 0.15 : 0,
   };
+}
+
+/** Same model (unified names) and year ±2, for supply and time-on-market. */
+export function sameModel(a: { make: string; model: string }, b: { make: string; model: string }): boolean {
+  return canonKey(a) === canonKey(b);
 }

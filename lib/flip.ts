@@ -1,4 +1,5 @@
 import type { Listing } from "./types";
+import { canonKey } from "./carNames";
 
 /**
  * Dealer deal math ("profit is made at the purchase"):
@@ -20,6 +21,17 @@ export const COST_PRESETS: CostItem[] = [
   { key: "transfer", label: "העברת בעלות וסידורים", amount: 300 },
   { key: "ads", label: "פרסום", amount: 200 },
 ];
+
+/**
+ * Rough preparation and selling cost for a used car before anyone has seen it: test, service,
+ * polish, transfer and ads for every car; brakes and half a set of tyres past 80k km; a battery
+ * and some bodywork from 7 years old. Used to rank deals; the calculator uses the dealer's own figures.
+ */
+export function estimatePrep(car: Pick<Listing, "year" | "km">, now = new Date()): number {
+  const base = ["test", "service", "polish", "wash", "transfer", "ads"].reduce((s, k) => s + (COST_PRESETS.find((c) => c.key === k)?.amount ?? 0), 0);
+  const age = now.getFullYear() - car.year;
+  return base + (car.km >= 80000 ? 1500 : 0) + (age >= 7 ? 1350 : 0);
+}
 
 export const itemTotal = (c: CostItem) => c.amount * (c.qty ?? 1);
 
@@ -63,8 +75,8 @@ export interface Liquidity {
 
 /** How quickly a model sells, read from how long similar listings stay up. */
 export function liquidityFor(car: Pick<Listing, "make" | "model" | "year">, pool: Listing[], now = new Date(), excludeId?: string): Liquidity {
-  const lc = (s: string) => s.toLowerCase();
-  const comps = pool.filter((l) => l.id !== excludeId && !l.id.startsWith("demo-") && lc(l.make) === lc(car.make) && lc(l.model) === lc(car.model) && Math.abs(l.year - car.year) <= 2);
+  const key = canonKey(car);
+  const comps = pool.filter((l) => l.id !== excludeId && !l.id.startsWith("demo-") && Math.abs(l.year - car.year) <= 2 && canonKey(l) === key);
   // Listed since the earlier of the posting date and when we first saw it.
   const ages = comps
     .map((l) => [days(l.postedAt, now), days(l.firstSeen, now)].filter((d) => Number.isFinite(d)))

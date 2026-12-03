@@ -3,7 +3,6 @@ import { z } from "zod";
 import { approvedDealer } from "@/lib/dealer";
 import { getPool } from "@/lib/pool";
 import { findDeals, seenAt } from "@/lib/deals";
-import { liquidityFor } from "@/lib/flip";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +16,7 @@ const Input = z.object({
   regions: z.array(z.string().max(20)).max(10).optional(),
   privateOnly: z.boolean().optional(),
   minGapPct: z.number().min(0).max(50).optional(),
-  sort: z.enum(["profit", "pct", "new"]).optional(),
+  sort: z.enum(["roi", "profit", "pct", "new"]).optional(),
   page: z.number().int().min(0).max(50).optional(),
 });
 
@@ -34,13 +33,12 @@ export async function POST(req: Request) {
   const rows = findDeals(pool, f, now);
 
   const page = f.page ?? 0;
-  const items = rows.slice(page * PAGE, page * PAGE + PAGE).map(({ l, m, gross, pct }) => {
-    const liq = liquidityFor(l, pool, now, l.id);
+  const items = rows.slice(page * PAGE, page * PAGE + PAGE).map(({ l, m, gross, pct, prep, net, roi, speed, medianDaysListed }) => {
     return {
       id: l.id, title: l.title, make: l.make, model: l.model, year: l.year, km: l.km, hand: l.hand, price: l.price,
       city: l.city, region: l.region, imageUrl: l.imageUrl ?? l.images?.[0], source: l.source, sourceHost: l.sourceHost, sourceUrl: l.sourceUrl,
       sellerType: l.sellerType, seenAt: seenAt(l), previousPrice: l.previousPrice,
-      estimate: Math.round(m.estimate / 500) * 500, comparables: m.comparables, gross, pct, speed: liq.speed, medianDaysListed: liq.medianDaysListed,
+      estimate: Math.round(m.estimate / 500) * 500, comparables: m.comparables, confidence: m.confidence, gross, pct, prep, net, roi, speed, medianDaysListed,
     };
   });
   return NextResponse.json({ total: rows.length, page, pageSize: PAGE, items });

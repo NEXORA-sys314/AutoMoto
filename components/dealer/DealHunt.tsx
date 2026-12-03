@@ -10,16 +10,17 @@ import { dealerFetch } from "./useDealer";
 interface Item {
   id: string; title: string; make: string; model: string; year: number; km: number; hand?: number; price: number;
   city?: string; region?: Region; imageUrl?: string; sourceHost?: string; sourceUrl?: string; sellerType?: string;
-  seenAt: string; previousPrice?: number; estimate: number; comparables: number; gross: number; pct: number;
+  seenAt: string; previousPrice?: number; estimate: number; comparables: number; confidence?: number; gross: number; pct: number;
+  prep: number; net: number; roi: number;
   speed: Liquidity["speed"]; medianDaysListed: number | null;
 }
 
 export interface BuyBox {
   maxPrice?: number; minPrice?: number; makes?: string[]; minYear?: number; maxYear?: number; maxKm?: number;
-  regions?: Region[]; privateOnly?: boolean; minGapPct?: number; sort?: "profit" | "pct" | "new";
+  regions?: Region[]; privateOnly?: boolean; minGapPct?: number; sort?: "roi" | "profit" | "pct" | "new";
 }
 
-const DEFAULT: BuyBox = { privateOnly: false, minGapPct: 7, sort: "profit" };
+const DEFAULT: BuyBox = { privateOnly: false, minGapPct: 7, sort: "roi" };
 const VISIT_KEY = "automoto:dealer-last-visit";
 const YEARS = Array.from({ length: 25 }, (_, i) => new Date().getFullYear() - i);
 const n = (v: string) => { const x = parseInt(v.replace(/[^\d]/g, ""), 10); return Number.isFinite(x) && x > 0 ? x : undefined; };
@@ -88,7 +89,8 @@ export default function DealHunt({ makes }: { makes: string[] }) {
         <div className="hunt__sort">
           <label className="field field--inline"><span>מיון</span>
             <select value={box.sort} onChange={(e) => update({ sort: e.target.value as BuyBox["sort"] })}>
-              <option value="profit">רווח גולמי גבוה</option>
+              <option value="roi">הכי משתלם (רווח ביחס להשקעה)</option>
+              <option value="profit">רווח נקי גבוה</option>
               <option value="pct">הכי מתחת לשוק (%)</option>
               <option value="new">הכי חדשים</option>
             </select>
@@ -163,7 +165,7 @@ export default function DealHunt({ makes }: { makes: string[] }) {
                 <div className="hunt-card__money">
                   <div><span>מבוקש</span><b className="num">{ils(it.price)}</b></div>
                   <div><span>שווי שוק</span><b className="num">{ils(it.estimate)}</b></div>
-                  <div className="hunt-card__gross"><span>רווח גולמי</span><b className="num">{ils(it.gross)}</b><em>{it.pct}% מתחת</em></div>
+                  <div className="hunt-card__gross"><span>רווח נקי משוער</span><b className="num">{ils(it.net)}</b><em>{it.roi}% על ההשקעה · {it.pct}% מתחת לשוק</em></div>
                 </div>
                 <div className="hunt-card__actions">
                   <Link href={`/dealer/calculator?id=${encodeURIComponent(it.id)}`} className="btn btn--primary btn--sm">חישוב עסקה</Link>
@@ -175,7 +177,7 @@ export default function DealHunt({ makes }: { makes: string[] }) {
           {items.length < total && (
             <button className="btn btn--ghost btn--block" onClick={() => load(box, page + 1)} disabled={busy}>{busy ? "טוען…" : "עוד רכבים"}</button>
           )}
-          <p className="muted small">רווח גולמי = מחיר מכירה צפוי (3% מתחת לשווי השוק) פחות המחיר המבוקש, לפני עלויות הכנה. חשבו כל עסקה במחשבון, ובדקו את הרכב לפני קנייה: מחיר נמוך מאוד יכול להעיד על תקלה או תאונה.</p>
+          <p className="muted small">רווח נקי משוער = מחיר מכירה צפוי (3% מתחת לשווי השוק) פחות המחיר המבוקש ופחות עלות הכנה משוערת (טסט, טיפול, ניקוי, העברה ופרסום, ועוד בלמים וצמיגים לרכב עם הרבה ק״מ). המיון "הכי משתלם" מדרג לפי הרווח ביחס לכסף שמושקע ברכב, ומוריד בדירוג רכבים ששווי השוק שלהם פחות ודאי או שנמכרים לאט. חשבו כל עסקה במחשבון, ובדקו את הרכב לפני קנייה: מחיר נמוך מאוד יכול להעיד על תקלה או תאונה.</p>
         </div>
       </div>
     </div>

@@ -72,6 +72,8 @@ export interface MarketEstimate {
   high: number;
   comparables: number;
   method: "comparables" | "depreciation";
+  /** 0..1: how many close comparables there are and how well they agree. */
+  confidence?: number;
 }
 
 export type DealRating = "great" | "good" | "fair" | "high";
