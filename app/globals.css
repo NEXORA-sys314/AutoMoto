@@ -1534,12 +1534,22 @@ h1, h2, h3 { letter-spacing: -.015em; }
 @media (max-width: 760px) {
   .st { --st-top: 54px; --st-bot: calc(2.5vh + 60px); }
   .st-brand { font-size: 20px; top: 14px; }
-  .st-grid, .st-grid--r, .st-grid--l { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "zone" "copy"; padding-inline: 18px; row-gap: 10px; }
-  .st-copy { align-self: end; gap: 8px; }
-  .st-copy h2 { font-size: 32px; }
-  .st-copy p { font-size: 15px; line-height: 1.5; }
+  /* Phone: the story is told by the text. Copy leads at the top; the car sits in a smaller strip below it. */
+  .st-grid, .st-grid--r, .st-grid--l { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "copy" "zone"; padding-inline: 20px; padding-top: calc(var(--st-top) + 4px); row-gap: 14px; }
+  .st-zone { max-height: 30vh; align-self: end; height: 100%; }
+  .st-copy { align-self: start; gap: 10px; }
+  .st-copy h2 { font-size: 40px; line-height: 1.04; }
+  .st-copy p { font-size: 17px; line-height: 1.5; color: #44484e; }
   .st-chip { font-size: 13px; padding: 4px 11px; }
-  .st-list, .st-rows, .st-inv, .st-lead, .st-tag, .st-lines, .st-vbrand { display: none !important; }
+  .st-list, .st-rows { gap: 7px; width: 100%; }
+  .st-list li, .st-rows li { padding: 9px 14px; font-size: 15px; gap: 10px; border-radius: 12px; }
+  .st-rows b { font-size: 17px; }
+  .st-inv { width: 100%; padding: 12px; gap: 7px; }
+  .st-inv__row { padding: 8px 12px; font-size: 14px; }
+  .st-lead { padding: 9px 14px; font-size: 14px; }
+  .st-vbrand .st-rings { width: 34px; }
+  .st-vbrand span { font-size: 15px; }
+  .st-tag, .st-lines { display: none !important; }
   .st-zone--tags { margin-block: 0; }
   .st-calc { padding: 2px 16px 8px; }
   .st-calc > div { padding: 6px 0; font-size: 14px; }
