@@ -174,7 +174,7 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
                   <li key={task.id}>
                     <label className="check">
                       <input type="checkbox" checked={task.done} onChange={() => patch(car.id, { tasks: car.tasks.map((t) => (t.id === task.id ? { ...t, done: true } : t)) })} />
-                      {carTitle(car, makeHe)}{car.plate ? <span className="muted" dir="ltr"> · {car.plate}</span> : null}
+                      {carTitle(car, makeHe)}{car.plate ? <span className="muted"> · <span dir="ltr">{car.plate}</span></span> : null}
                     </label>
                     <span className="num muted">{task.cost ? ils(task.cost) : ""}</span>
                   </li>
