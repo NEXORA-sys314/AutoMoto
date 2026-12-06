@@ -52,7 +52,7 @@ export default function AuthForm({ initial, initialRole, next, demo: startDemo }
       if (login.error) return setState({ kind: "err", msg: heErr(login.error.message) });
     }
     await sb.rpc("automoto_dealer_apply", { p_business_name: d.business, p_business_id: d.businessId, p_contact_name: d.name, p_phone: d.phone, p_city: d.city, p_demo: true });
-    router.push("/dealer");
+    router.push(next ?? "/dealer");
   }
   useEffect(() => { if (startDemo) enterDemo(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
@@ -101,7 +101,7 @@ export default function AuthForm({ initial, initialRole, next, demo: startDemo }
     return (
       <div className="auth-card auth-card--done" role="status">
         <h1>פותחים את חשבון ההדגמה…</h1>
-        <p>עוד רגע תיכנסו לאזור הסוחרים.</p>
+        <p>עוד רגע תיכנסו לאתר.</p>
       </div>
     );
   }
