@@ -5,6 +5,7 @@ import { LEAD_SOURCE_HE, LEAD_STATUS_HE, carTitle, type DealerCar, type Lead, ty
 import { SITE_URL } from "@/lib/site";
 import { makeHe } from "@/lib/i18n";
 import type { Dealer } from "./useDealer";
+import { seedDemo } from "@/lib/demoSeed";
 
 const STATUSES: LeadStatus[] = ["new", "contacted", "meeting", "won", "lost"];
 const OPEN: LeadStatus[] = ["new", "contacted", "meeting"];
@@ -33,6 +34,7 @@ export default function Leads({ dealer }: { dealer: Dealer }) {
 
   const load = useCallback(async () => {
     if (!sb) return;
+    if (dealer.is_demo) await seedDemo(sb);
     const [l, c] = await Promise.all([
       sb.from("automoto_leads").select("*").order("created_at", { ascending: false }),
       sb.from("automoto_dealer_cars").select("id,make,model,year,photos,public_id,status,target_price").order("created_at", { ascending: false }),
@@ -40,7 +42,7 @@ export default function Leads({ dealer }: { dealer: Dealer }) {
     if (l.error) { setErr("הטעינה נכשלה"); return; }
     setLeads((l.data ?? []) as Lead[]);
     setCars((c.data ?? []) as DealerCar[]);
-  }, [sb]);
+  }, [sb, dealer.is_demo]);
   useEffect(() => { load(); }, [load]);
 
   async function patch(id: string, p: Partial<Lead>) {

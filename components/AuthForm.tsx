@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { supabase, type Role } from "@/lib/supabaseBrowser";
 import { Check } from "./Icons";
 import { validBusinessId, validPhoneNumber } from "@/lib/ids";
+import { seedDemo } from "@/lib/demoSeed";
 
 type Mode = "login" | "register" | "reset";
 
@@ -52,6 +53,7 @@ export default function AuthForm({ initial, initialRole, next, demo: startDemo }
       if (login.error) return setState({ kind: "err", msg: heErr(login.error.message) });
     }
     await sb.rpc("automoto_dealer_apply", { p_business_name: d.business, p_business_id: d.businessId, p_contact_name: d.name, p_phone: d.phone, p_city: d.city, p_demo: true });
+    await seedDemo(sb);
     router.push(next ?? "/dealer");
   }
   useEffect(() => { if (startDemo) enterDemo(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);

@@ -1,31 +1,14 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
-import { COST_PRESETS } from "@/lib/flip";
-import { CAR_STATUS_HE, carProfit, carTitle, newTaskId, prepCost, type CarStatus, type DealerCar, type PrepTask } from "@/lib/dealerTypes";
+import { CAR_STATUS_HE, carProfit, carTitle, prepCost, type CarStatus, type DealerCar, type PrepTask } from "@/lib/dealerTypes";
+import { demoCars, seedDemo } from "@/lib/demoSeed";
 import { ils, kmFmt, makeHe } from "@/lib/i18n";
 import CarEditor from "./CarEditor";
 import type { Dealer } from "./useDealer";
 
 const COLS: CarStatus[] = ["prep", "ready", "published", "sold"];
 
-function sampleCars(): Partial<DealerCar>[] {
-  const t = (key: string, done = false, cost?: number): PrepTask => {
-    const p = COST_PRESETS.find((c) => c.key === key)!;
-    return { id: newTaskId(), key, label: p.label, cost: cost ?? p.amount, done };
-  };
-  const day = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
-  return [
-    { make: "Mazda", model: "3", year: 2016, km: 142000, hand: 2, plate: "12-345-67", city: "חיפה", bought_price: 38000, target_price: 47900, planned_profit: 5000, bought_at: day(6), status: "prep",
-      tasks: [t("paint", false, 1800), t("test"), t("wash"), t("polish", true), { id: newTaskId(), key: "custom", label: "מגני רפש", cost: 120, done: false }] },
-    { make: "Kia", model: "Picanto", year: 2019, km: 68000, hand: 1, plate: "456-78-901", city: "קריות", bought_price: 41000, target_price: 49900, planned_profit: 4500, bought_at: day(9), status: "prep",
-      tasks: [t("service"), t("wash"), t("transfer", true)] },
-    { make: "Toyota", model: "Corolla", year: 2017, km: 121000, hand: 2, plate: "78-912-34", city: "חיפה", bought_price: 52000, target_price: 62900, planned_profit: 6000, bought_at: day(14), status: "ready",
-      tasks: [t("test", true), t("wash", true), t("tires", true, 1600), t("transfer", true)] },
-    { make: "Hyundai", model: "i20", year: 2018, km: 95000, hand: 2, plate: "345-67-812", city: "עכו", bought_price: 36000, target_price: 44900, planned_profit: 5000, bought_at: day(25), status: "sold", sold_price: 44000, sold_at: day(0),
-      tasks: [t("paint", true, 900), t("test", true), t("wash", true), t("ads", true)] },
-  ];
-}
 
 /** Step 4: cars the dealer bought, what each still needs, a plan for tomorrow, and the real profit at the end. */
 export default function Inventory({ dealer }: { dealer: Dealer }) {
@@ -38,6 +21,7 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
 
   const load = useCallback(async () => {
     if (!sb) return;
+    if (dealer.is_demo) await seedDemo(sb);
     const { data, error } = await sb.from("automoto_dealer_cars").select("*").order("created_at", { ascending: false });
     if (error) { setErr("הטעינה נכשלה"); return; }
     setCars((data ?? []) as DealerCar[]);
@@ -45,7 +29,7 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
     const counts: Record<string, number> = {};
     for (const l of leads ?? []) counts[l.car_id as string] = (counts[l.car_id as string] ?? 0) + 1;
     setLeadCounts(counts);
-  }, [sb]);
+  }, [sb, dealer.is_demo]);
   useEffect(() => { load(); }, [load]);
   // Open a car straight from a link (?car=id), e.g. right after "I bought it" in the calculator.
   useEffect(() => {
@@ -64,7 +48,7 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
     if (error) { setErr("השמירה נכשלה"); load(); }
   }
   async function addSamples() {
-    const { error } = await sb!.from("automoto_dealer_cars").insert(sampleCars());
+    const { error } = await sb!.from("automoto_dealer_cars").insert(demoCars());
     if (error) setErr("ההוספה נכשלה"); else load();
   }
 
