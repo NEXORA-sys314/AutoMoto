@@ -124,7 +124,7 @@ export default function DealHunt({ index }: { index: Record<string, string[]> })
       <div className="hunt__bar">
         <div>
           <h1>ציד עסקאות</h1>
-          <p className="muted">
+          <p className="muted" aria-live="polite">
             {busy && !items.length ? "מחפשים רכבים מתחת למחיר השוק…" : <><b className="num">{total.toLocaleString("he-IL")}</b> רכבים לפחות {box.minGapPct ?? 7}% מתחת לשווי השוק</>}
             {newCount > 0 && <> · <span className="hunt__new-count">{newCount} חדשים מאז הביקור הקודם</span></>}
           </p>
@@ -195,7 +195,7 @@ export default function DealHunt({ index }: { index: Record<string, string[]> })
             </select>
           </label>
           {!!box.makes?.length && (
-            <div className="chip-set">{box.makes.map((m) => <button key={m} className="chip on" onClick={() => toggleMake(m)}>{makeHe(m)} ✕</button>)}</div>
+            <div className="chip-set">{box.makes.map((m) => <button key={m} className="chip on" onClick={() => toggleMake(m)} aria-label={`הסרת ${makeHe(m)}`}>{makeHe(m)} <span aria-hidden="true">✕</span></button>)}</div>
           )}
           {!!box.makes?.length && (
             <label className="field"><span>דגמים <em className="muted small">(ריק = כל הדגמים)</em></span>
@@ -206,7 +206,7 @@ export default function DealHunt({ index }: { index: Record<string, string[]> })
             </label>
           )}
           {!!box.models?.length && (
-            <div className="chip-set">{box.models.map((k) => { const v = modelNames.get(k); return <button key={k} className="chip on" onClick={() => update({ models: toggle(box.models, k) })}>{v ? `${makeHe(v.make)} ${v.name}` : k} ✕</button>; })}</div>
+            <div className="chip-set">{box.models.map((k) => { const v = modelNames.get(k); return <button key={k} className="chip on" onClick={() => update({ models: toggle(box.models, k) })} aria-label={`הסרת ${v ? v.name : k}`}>{v ? `${makeHe(v.make)} ${v.name}` : k} <span aria-hidden="true">✕</span></button>; })}</div>
           )}
           <span className="field-label">אזור</span>
           <div className="chip-set">
@@ -238,7 +238,7 @@ export default function DealHunt({ index }: { index: Record<string, string[]> })
             const isNew = lastVisit.current > 0 && new Date(it.seenAt).getTime() > lastVisit.current;
             return (
               <article key={it.id} className="hunt-card">
-                <Link href={`/car/${it.id}`} className="hunt-card__img">{it.imageUrl ? <img src={it.imageUrl} alt="" loading="lazy" /> : <span>אין תמונה</span>}</Link>
+                <Link href={`/car/${it.id}`} className="hunt-card__img">{it.imageUrl ? <img src={it.imageUrl} alt="" loading="lazy" decoding="async" width={96} height={72} /> : <span>אין תמונה</span>}</Link>
                 <div className="hunt-card__main">
                   <div className="hunt-card__tags">
                     {isNew && <span className="tag tag--new">חדש</span>}

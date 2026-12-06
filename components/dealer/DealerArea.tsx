@@ -15,7 +15,7 @@ export default function DealerArea(props: Props) {
   return (
     <DealerGate>
       {(dealer) => (
-        <>
+        <main id="main" tabIndex={-1}>
           <DealerNav dealer={dealer} />
           {props.view === "hunt" && <DealHunt index={props.index} />}
           {props.view === "inventory" && <Inventory dealer={dealer} />}
@@ -29,7 +29,7 @@ export default function DealerArea(props: Props) {
               <FlipCalculator key={props.listingId ?? "manual"} index={props.index} listingId={props.listingId} market={props.market} />
             </>
           )}
-        </>
+        </main>
       )}
     </DealerGate>
   );

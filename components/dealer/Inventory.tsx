@@ -156,7 +156,7 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
                   const p = carProfit(c);
                   return (
                     <button key={c.id} className="inv-card" onClick={() => setOpen(c)}>
-                      {c.photos[0] && <img src={c.photos[0]} alt="" />}
+                      {c.photos[0] && <img src={c.photos[0]} alt="" loading="lazy" decoding="async" width={320} height={180} />}
                       <strong>{carTitle(c, makeHe)}</strong>
                       <span className="muted">{c.plate ? <span dir="ltr">{c.plate}</span> : "בלי מספר רישוי"}{c.km ? ` · ${kmFmt(c.km)}` : ""}</span>
                       {c.tasks.length > 0 && st !== "sold" && (

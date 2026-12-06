@@ -45,7 +45,7 @@ function NewCar({ onSaved }: { onSaved: () => void }) {
         <label className="field"><span>שנה *</span><input required inputMode="numeric" value={f.year} onChange={(e) => set({ year: e.target.value.replace(/\D/g, "").slice(0, 4) })} /></label>
         <label className="field"><span>ק״מ</span><input inputMode="numeric" value={f.km} onChange={(e) => set({ km: fmt(n(e.target.value)) })} /></label>
       </div>
-      <label className="field"><span>מספר רישוי</span><input dir="ltr" value={f.plate} onChange={(e) => set({ plate: e.target.value })} /></label>
+      <label className="field"><span>מספר רישוי</span><input dir="ltr" autoComplete="off" spellCheck={false} value={f.plate} onChange={(e) => set({ plate: e.target.value })} /></label>
       <div className="field-pair">
         <label className="field"><span>מחיר קנייה (₪)</span><input inputMode="numeric" value={f.bought} onChange={(e) => set({ bought: fmt(n(e.target.value)) })} /></label>
         <label className="field"><span>מחיר מכירה מתוכנן (₪)</span><input inputMode="numeric" value={f.target} onChange={(e) => set({ target: fmt(n(e.target.value)) })} /></label>
@@ -75,7 +75,7 @@ export default function CarEditor({ car, dealer, leads, onClose, onSaved, onPatc
   if (!car) {
     return (
       <div className="editor" role="dialog" aria-modal="true" aria-label="הוספת רכב">
-        <div className="editor__backdrop" onClick={onClose} />
+        <div className="editor__backdrop" onClick={onClose} aria-hidden="true" />
         <aside className="editor__panel">
           <header className="editor__head"><h2>הוספת רכב למלאי</h2><button className="icon-btn" onClick={onClose} aria-label="סגירה"><X size={20} /></button></header>
           <NewCar onSaved={onSaved} />
@@ -122,7 +122,7 @@ export default function CarEditor({ car, dealer, leads, onClose, onSaved, onPatc
 
   return (
     <div className="editor" role="dialog" aria-modal="true" aria-label={carTitle(car, makeHe)}>
-      <div className="editor__backdrop" onClick={onClose} />
+      <div className="editor__backdrop" onClick={onClose} aria-hidden="true" />
       <aside className="editor__panel">
         <header className="editor__head">
           <div>
@@ -213,7 +213,7 @@ export default function CarEditor({ car, dealer, leads, onClose, onSaved, onPatc
         <section className="editor__sec">
           <h3>פרטים ותמונות</h3>
           <div className="field-pair">
-            <label className="field"><span>מספר רישוי</span><input dir="ltr" defaultValue={car.plate ?? ""} onBlur={(e) => onPatch({ plate: e.target.value.trim() || null })} /></label>
+            <label className="field"><span>מספר רישוי</span><input dir="ltr" autoComplete="off" spellCheck={false} defaultValue={car.plate ?? ""} onBlur={(e) => onPatch({ plate: e.target.value.trim() || null })} /></label>
             <label className="field"><span>ק״מ</span><input inputMode="numeric" defaultValue={fmt(car.km)} onBlur={(e) => onPatch({ km: n(e.target.value) })} /></label>
           </div>
           <div className="field-pair">
@@ -224,7 +224,7 @@ export default function CarEditor({ car, dealer, leads, onClose, onSaved, onPatc
           <div className="photos">
             {car.photos.map((u, i) => (
               <div key={u} className="photos__item">
-                <img src={u} alt={`תמונה ${i + 1}`} />
+                <img src={u} alt={`תמונה ${i + 1}`} loading="lazy" decoding="async" width={120} height={90} />
                 <button className="icon-btn" aria-label="הסרת תמונה" onClick={() => onPatch({ photos: car.photos.filter((x) => x !== u) })}><X size={14} /></button>
               </div>
             ))}

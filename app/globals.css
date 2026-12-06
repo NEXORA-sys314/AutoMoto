@@ -236,7 +236,7 @@ button { cursor: pointer; }
 .cat-card h3 { margin: 0; font-size: 22px; font-weight: 700; }
 .cat-card p { margin: 2px 0 0; font-size: 14px; color: rgba(255,255,255,.75); }
 .cat-card__count { font-size: 13px; background: rgba(255,255,255,.14); backdrop-filter: blur(8px); padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
-.cat-card__go { width: 40px; height: 40px; border-radius: 50%; background: var(--orange); display: grid; place-items: center; transform: translateX(-8px); opacity: 0; transition: .3s var(--ease); flex: none; }
+.cat-card__go { width: 40px; height: 40px; border-radius: 50%; background: var(--orange); display: grid; place-items: center; transform: translateX(-8px); opacity: 0; transition: transform .3s var(--ease), opacity .3s var(--ease); flex: none; }
 .cat-card:hover .cat-card__go { transform: none; opacity: 1; }
 
 /* ============ How it works ============ */
@@ -287,7 +287,7 @@ button { cursor: pointer; }
 .filters-card h3 { margin: 0; font-size: 17px; display: flex; justify-content: space-between; align-items: center; }
 .filters-card .field select, .filters-card .field input { height: 44px; }
 .chip-set { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { border: 1px solid var(--line); background: #fff; padding: 6px 12px; border-radius: 999px; font-size: 13.5px; color: var(--ink-2); transition: .2s var(--ease); }
+.chip { border: 1px solid var(--line); background: #fff; padding: 6px 12px; border-radius: 999px; font-size: 13.5px; color: var(--ink-2); transition: border-color .2s var(--ease), color .2s var(--ease), background-color .2s var(--ease); }
 .chip:hover { border-color: var(--ink-3); color: var(--ink); }
 .chip.on { background: var(--navy); color: #fff; border-color: var(--navy); }
 .textlink { background: none; border: 0; padding: 0; color: var(--orange-ink); font-weight: 600; font-size: 14px; }
@@ -424,7 +424,7 @@ button { cursor: pointer; }
 .hero-chat__form input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 4px rgba(255, 120, 0,.15); }
 .hero-chat__form .btn { width: 52px; height: 52px; padding: 0; border-radius: 50%; flex: none; }
 .hero-chat__chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.hero-chat__chips button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--ink-2); transition: .2s var(--ease); }
+.hero-chat__chips button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--ink-2); transition: border-color .2s var(--ease), color .2s var(--ease), background-color .2s var(--ease); }
 .hero-chat__chips button:hover { border-color: var(--orange); color: var(--orange-ink); background: var(--orange-soft); }
 
 .turn { display: flex; flex-direction: column; gap: 8px; }
@@ -1778,3 +1778,20 @@ body:has(.hero2) .header:not(.header--scrolled) .brand { opacity: 0; pointer-eve
   .hero2__pts { font-size: 14px; }
   .hero2__pts li + li::before { margin: 0 12px; }
 }
+
+/* ===== Web Interface Guidelines pass (Dec 2026) ===== */
+html { -webkit-tap-highlight-color: rgba(255, 120, 0, .18); }
+a, button, input, select, textarea, label, summary { touch-action: manipulation; }
+:where(a, button, select, summary, [tabindex], input[type="checkbox"], input[type="radio"], input[type="file"]):focus-visible { outline: 2px solid var(--orange-ink); outline-offset: 2px; }
+.side :where(a, button):focus-visible, .page-head :where(a, button):focus-visible { outline-color: var(--orange-light); }
+.skip-link { position: fixed; inset-block-start: 8px; inset-inline-start: 8px; z-index: 100; background: var(--black); color: #fff; padding: 10px 16px; border-radius: 999px; font-weight: 600; transform: translateY(-160%); transition: transform .2s var(--ease); }
+.skip-link:focus-visible { transform: none; outline: 2px solid var(--orange-light); }
+main#main:focus { outline: none; }
+h1, h2, h3 { text-wrap: balance; }
+.num, .stat__value, .price-block__now, .detail__price, .hunt-card__money b, .deal-summary b, .calc__result b { font-variant-numeric: tabular-nums; }
+.editor__panel, .chat-dock { overscroll-behavior: contain; }
+select { background-color: var(--bg-soft); color: var(--ink); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+.inv-card img, .flip__car img { height: auto; }

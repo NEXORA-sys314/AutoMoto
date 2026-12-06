@@ -144,10 +144,10 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
       {state.kind === "err" && <p className="form-msg form-msg--err" role="alert">{state.msg}</p>}
 
       {d && (
-        <div className="flip__body">
+        <div className="flip__body" aria-live="polite">
           {d.listing && (
             <div className="flip__car">
-              {d.listing.imageUrl && <img src={d.listing.imageUrl} alt="" />}
+              {d.listing.imageUrl && <img src={d.listing.imageUrl} alt="" decoding="async" width={160} height={120} />}
               <div>
                 <h2>{makeHe(d.listing.make)} {d.listing.model} {d.listing.year}</h2>
                 <p>{kmFmt(d.listing.km)}{d.listing.hand ? ` · יד ${d.listing.hand}` : ""}{d.listing.city ? ` · ${d.listing.city}` : ""}</p>

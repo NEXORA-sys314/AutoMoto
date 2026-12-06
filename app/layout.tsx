@@ -27,7 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
         <link rel="preconnect" href="https://images.unsplash.com" />
       </head>
-      <body>{children}<SyncBoot /></body>
+      <body><a className="skip-link" href="#main">דילוג לתוכן</a>{children}<SyncBoot /></body>
     </html>
   );
 }
