@@ -7,6 +7,7 @@ import ChatWidget from "@/components/ChatWidget";
 import { getPool } from "@/lib/pool";
 import { computeInsights } from "@/lib/insights";
 import { makeModelIndex } from "@/lib/valuation";
+import { withPriceList } from "@/lib/priceList";
 import { ils, makeHe } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export default async function MarketPage() {
   const pool = await getPool();
   const ins = computeInsights(pool);
   const maxMakeDiscount = Math.max(...ins.bestMakes.map((m) => m.avgDiscountPct), 1);
-  const index = makeModelIndex(pool.filter((l) => !l.id.startsWith("demo-")).length >= 20 ? pool.filter((l) => !l.id.startsWith("demo-")) : pool);
+  const index = withPriceList(makeModelIndex(pool.filter((l) => !l.id.startsWith("demo-")).length >= 20 ? pool.filter((l) => !l.id.startsWith("demo-")) : pool));
   return (
     <>
       <Header solid />

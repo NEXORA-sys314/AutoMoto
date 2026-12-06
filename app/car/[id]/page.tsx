@@ -117,7 +117,7 @@ export default async function CarPage({ params }: P) {
             </div>
             <div className="range__labels"><span className="num">{ils(s.market.low)}</span><span>טווח שוק</span><span className="num">{ils(s.market.high)}</span></div>
             <p style={{ fontSize: 12.5, color: "var(--ink-3)", margin: "8px 0 0" }}>
-              {s.market.method === "comparables" ? `מבוסס על ${s.market.comparables} רכבים דומים` : "מבוסס על מודל פחת לדגם"} · אומדן בלבד
+              {s.market.method === "comparables" ? `מבוסס על ${s.market.comparables} רכבים דומים` : s.market.method === "pricelist" ? "מבוסס על מחירון משרד התחבורה ומודל פחת" : "מבוסס על מודל פחת לדגם"} · אומדן בלבד
             </p>
           </div>
           <ul className="checklist">

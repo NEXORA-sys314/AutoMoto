@@ -6,7 +6,7 @@ import DealCard from "./DealCard";
 import ValueChart, { type Point } from "./ValueChart";
 
 interface Result {
-  estimate: number; low: number; high: number; basis: "comparables" | "depreciation"; comparables: number; similar: ScoredListing[];
+  estimate: number; low: number; high: number; basis: "comparables" | "depreciation" | "pricelist"; newPrice?: number; newPriceYear?: number; comparables: number; similar: ScoredListing[];
   recommended: number; cheaperThanPct: number; adjustments: { label: string; pct: number }[]; points: Point[];
 }
 
@@ -139,7 +139,9 @@ export default function ValueCalculator({ index }: { index: Record<string, strin
           <ul className="calc__tips">
             {r.adjustments.length > 0 && <li><b>מה השפיע על המחיר:</b> {r.adjustments.map((a) => `${a.label} (${a.pct > 0 ? "+" : ""}${a.pct}%)`).join(" · ")}</li>}
             <li><b>למכירה מהירה</b> פרסמו סביב <span className="num">{ils(r.low)}</span>. <b>אם אין לחץ</b> אפשר להתחיל ב־<span className="num">{ils(r.high)}</span> ולהשאיר מקום למשא ומתן.</li>
-            <li className="calc__basis">{r.basis === "comparables" ? `מבוסס על ${r.comparables} רכבים דומים שמוצעים כרגע למכירה, מותאם לשנה, לקילומטראז׳, ליד ולפרטים שהזנתם.` : "אין מספיק רכבים דומים כרגע, ולכן החישוב מבוסס על מודל ירידת ערך לדגם."} אומדן בלבד.</li>
+            <li className="calc__basis">{r.basis === "comparables" ? `מבוסס על ${r.comparables} רכבים דומים שמוצעים כרגע למכירה, מותאם לשנה, לקילומטראז׳, ליד ולפרטים שהזנתם.`
+              : r.basis === "pricelist" && r.newPrice ? `אין כרגע מספיק רכבים דומים למכירה, ולכן החישוב יוצא ממחירון משרד התחבורה (מחיר הדגם כחדש ב־${r.newPriceYear}: ${ils(r.newPrice)}), עם ירידת ערך לפי גיל, קילומטראז׳ ויד כפי שהיא נמדדת בשוק.`
+              : "אין מספיק רכבים דומים כרגע, ולכן החישוב מבוסס על מודל ירידת ערך לדגם."} אומדן בלבד.</li>
           </ul>
           {r.similar.length > 0 && (
             <>

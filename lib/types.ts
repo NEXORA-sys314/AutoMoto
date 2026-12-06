@@ -71,11 +71,15 @@ export interface MarketEstimate {
   low: number;
   high: number;
   comparables: number;
-  method: "comparables" | "depreciation";
+  /** comparables: similar cars for sale; depreciation: the model's price line; pricelist: official new price, aged. */
+  method: "comparables" | "depreciation" | "pricelist";
   /** 0..1: how many close comparables there are and how well they agree. */
   confidence?: number;
   /** The cheapest price similar cars sensibly sell for: below it an ask is suspicious (damage, a payment, a typo). */
   floor?: number;
+  /** method "pricelist": the model's new price (ILS) and the model year it is from. */
+  newPrice?: number;
+  newPriceYear?: number;
 }
 
 export type DealRating = "great" | "good" | "fair" | "high";

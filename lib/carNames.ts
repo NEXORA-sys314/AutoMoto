@@ -4,7 +4,7 @@
  * "Tiggo 8 Pro", "טיגו 8 פרו"). Market estimates compare like with like, so they key on these.
  */
 
-const MAKES: Record<string, string> = {
+export const MAKE_NAMES: Record<string, string> = {
   "מזדה": "Mazda", "מ.ג'י": "MG", "מ.ג׳י": "MG", "בי ווי די": "BYD", "byd auto": "BYD", "seat": "Seat",
   "וולבו": "Volvo", "קאדילאק": "Cadillac", "xpeng": "Xpeng", "jaecoo": "Jaecoo", "זיקאר": "Zeekr", "zeekr": "Zeekr",
   "ג'נסיס": "Genesis", "סקיוול": "Skywell", "skywell": "Skywell", "וויה": "Voyah", "voyah": "Voyah",
@@ -70,7 +70,11 @@ const MODELS: Record<string, string> = {
   "gclass": "g", "glcקופה": "glccoupe", "eqa250plus": "eqa", "סדרה1": "1", "סדרה2": "2", "סדרה3": "3", "סדרה4": "4",
   "סדרה5": "5", "סדרה7": "7", "3series": "3", "nx450phev": "nx", "nx350h": "nx", "is300h": "is",
   "genesisgv60": "gv60", "i25": "accent", "e-pace": "epace", "f-pace": "fpace", "i-pace": "ipace",
-  "הוסדו": "hs", "ehs7": "ehs7", "e-hs9": "ehs9", "גראנדקופהקולאוס": "koleos",
+  "הוסדו": "hs", "אקסטרייל": "xtrail", "גטס": "getz", "הילנדר": "highlander", "טונדרה": "tundra", "אוונסיס": "avensis",
+  "פיאסטה": "fiesta", "סוניק": "sonic", "אורלנדו": "orlando", "קרוז": "cruze", "ארטאון": "arteon", "אימפרזה": "impreza",
+  "מקסימה": "maxima", "קאדי": "caddy", "פרונטרה": "frontera", "גראנלנד": "grandland", "קרוסלנדx": "crossland",
+  "אוקטביהסטיישן": "octavia", "911קאררה": "911", "carrera911": "911", "גוניור": "junior", "c3אירקרוסר": "c3aircross", "טיאגו4פרו": "tiggo4pro",
+  "גלקסיe5": "galaxye5", "zssuv": "zs", "7crossback": "7", "glccoupe": "glc", "גיולייטה": "giulietta", "ehs7": "ehs7", "e-hs9": "ehs9", "גראנדקופהקולאוס": "koleos",
 };
 
 /** Words that say how the car is powered rather than which car it is. Fuel is compared separately. */
@@ -79,7 +83,7 @@ const squash = (s: string) => s.toLowerCase().replace(/[\s\-_.'׳"״/()·,+]+/g,
 
 export function canonMake(make: string): string {
   const t = (make ?? "").trim();
-  return MAKES[t] ?? MAKES[t.toLowerCase()] ?? t;
+  return MAKE_NAMES[t] ?? MAKE_NAMES[t.toLowerCase()] ?? t;
 }
 
 /** The model as one comparable token: "TIGGO8 PRO PHEV" → "tiggo8pro", "קשקאי" → "qashqai". */
@@ -120,6 +124,6 @@ export function modelSpellings(canonical: string): string[] {
 }
 /** Every spelling we know for a canonical make ("Mazda" → "mazda", "מזדה", …). */
 export function makeSpellings(make: string): string[] {
-  return [make.toLowerCase(), ...Object.keys(MAKES).filter((k) => MAKES[k] === make)];
+  return [make.toLowerCase(), ...Object.keys(MAKE_NAMES).filter((k) => MAKE_NAMES[k] === make)];
 }
 export { squash as squashName };

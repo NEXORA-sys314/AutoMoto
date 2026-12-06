@@ -17,7 +17,7 @@ export interface MarketView { chart: MakeInsight[]; bestMakes: MakeInsight[]; to
 interface FlipData {
   listing: null | { id: string; title: string; make: string; model: string; year: number; km: number; hand?: number; price: number; city?: string; imageUrl?: string; sourceUrl?: string; testValidUntil?: string; sample?: boolean; photoCredit?: string };
   car: { make: string; model: string; year: number; km?: number; hand?: number };
-  value: { estimate: number; low: number; high: number; floor: number; recommended: number; comparables: number; basis: string; adjustments: { label: string; pct: number }[] };
+  value: { estimate: number; low: number; high: number; floor: number; recommended: number; comparables: number; basis: string; newPrice?: number; newPriceYear?: number; adjustments: { label: string; pct: number }[] };
   liquidity: Liquidity;
   points: Point[];
 }
@@ -191,6 +191,13 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
             <div className="flip__bar" aria-hidden>
               {parts.map((p) => <span key={p.k} className={`flip__seg flip__seg--${p.k}`} style={{ flexGrow: Math.max(1, p.v) }}><b>{p.label}</b> {ils(p.v)}</span>)}
             </div>
+          )}
+
+          {d.value.basis === "pricelist" && d.value.newPrice && (
+            <section className="flip__box flip__market">
+              <h3>לפי מחירון</h3>
+              <p className="muted">אין כרגע מספיק רכבים דומים למכירה, אז השווי מחושב ממחירון משרד התחבורה: הדגם עלה <b className="num">{ils(d.value.newPrice)}</b> כחדש ({d.value.newPriceYear}), ומזה יורדים גיל, קילומטראז׳ ויד לפי ירידת הערך שנמדדת בשוק. שווי שוק <b className="num">{ils(d.value.estimate)}</b> · טווח {ils(d.value.low)}–{ils(d.value.high)}. אומדן בלבד, כדאי לבדוק מול מכירות בפועל.</p>
+            </section>
           )}
 
           {d.points.length >= 3 && (

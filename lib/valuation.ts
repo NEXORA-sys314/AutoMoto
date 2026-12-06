@@ -2,7 +2,6 @@ import type { Fuel, Gearbox, Listing, ScoredListing } from "./types";
 import { estimateMarket } from "./market";
 import { canonKey, canonMake } from "./carNames";
 import { scoreListing } from "./scoring";
-import { findCatalogModel } from "./data/catalog";
 
 export type Ownership = "private" | "leasing" | "company" | "rental";
 export type Accidents = "none" | "minor" | "major";
@@ -22,7 +21,11 @@ export interface Valuation {
   estimate: number;          // fair asking price
   low: number;               // quick sale
   high: number;              // patient sale
-  basis: "comparables" | "depreciation";
+  /** comparables: similar cars for sale; depreciation: the model's price line; pricelist: official new price, aged. */
+  basis: "comparables" | "depreciation" | "pricelist";
+  /** basis "pricelist": the model's list price when new (ILS) and its model year. */
+  newPrice?: number;
+  newPriceYear?: number;
   comparables: number;
   similar: ScoredListing[];  // closest cars for sale now
   /** Asking price likely to attract buyers: a little under the typical ask, on a round number. */
@@ -79,19 +82,21 @@ export function valueCar(input: ValuationInput, pool: Listing[], now = new Date(
   const comps = real.length >= 3 ? real : same;
 
   let estimate: number, low: number, high: number, floor: number, basis: Valuation["basis"];
+  let newPrice: number | undefined, newPriceYear: number | undefined;
   const m = comps.length >= 3 ? estimateMarket(target, pool, now) : null;
   if (m && m.method === "comparables") {
     // Same engine as the dealer tools: unified names, no new cars or duplicates, per-model depreciation.
     ({ estimate, low, high } = m);
     floor = m.floor ?? estimate * 0.8;
     basis = "comparables";
-  } else if (findCatalogModel(input.make, input.model)) {
-    const m = estimateMarket(target, [], now);
+  } else {
+    // Too few cars like it for sale: the model's price line, or its official new price aged at market rates.
+    const m = estimateMarket(target, pool, now);
+    if (!m.confidence || m.estimate <= 0) return null;
     ({ estimate, low, high } = m);
     floor = m.floor ?? estimate * 0.8;
-    basis = "depreciation";
-  } else {
-    return null;
+    basis = m.method === "pricelist" ? "pricelist" : "depreciation";
+    newPrice = m.newPrice; newPriceYear = m.newPriceYear;
   }
 
   const adjustments = detailAdjustments(input);
@@ -110,7 +115,7 @@ export function valueCar(input: ValuationInput, pool: Listing[], now = new Date(
   const close = comps.filter((c) => Math.abs(c.year - input.year) <= 1);
   const ref = close.length >= 3 ? close : comps;
   const cheaperThanPct = ref.length ? Math.round((ref.filter((c) => c.price > recommended).length / ref.length) * 100) : 0;
-  return { estimate: r(estimate), low: r(low), high: r(high), basis, comparables: comps.length, similar, recommended, cheaperThanPct, adjustments, points, floor: r(floor) };
+  return { estimate: r(estimate), low: r(low), high: r(high), basis, newPrice, newPriceYear, comparables: comps.length, similar, recommended, cheaperThanPct, adjustments, points, floor: r(floor) };
 }
 
 /** Makes and their models available in the pool, for the calculator's dropdowns. */

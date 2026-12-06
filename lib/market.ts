@@ -1,6 +1,7 @@
 import type { Listing, MarketEstimate } from "./types";
 import { findCatalogModel } from "./data/catalog";
-import { canonKey, canonModel, prevOwnershipOf, trimOf } from "./carNames";
+import { canonKey, canonMake, canonModel, prevOwnershipOf, trimOf } from "./carNames";
+import { newPriceFor } from "./priceList";
 
 /**
  * Market value of a used car, read from the cars for sale right now.
@@ -23,7 +24,9 @@ interface Car {
   fuel?: string; trim?: string; lease: number; rental: number; y: number; isNew: boolean; dupOf?: string;
 }
 interface Group { cars: Car[]; b: number[]; a: number }
-interface Index { groups: Map<string, Group>; byId: Map<string, Car>; global: number[]; memo: Map<string, MarketEstimate> }
+/** log(used price / new list price) = a + b·features, learned from listings whose model is in the price list. */
+interface FromNew { a: number; b: number[]; spread: number; byMake: Map<string, number> }
+interface Index { groups: Map<string, Group>; byId: Map<string, Car>; global: number[]; fromNew: FromNew; memo: Map<string, MarketEstimate> }
 
 // Feature vector: age (years), mileage (10k km), extra owners, ex-lease, ex-rental.
 const NF = 5;
@@ -124,8 +127,36 @@ function buildIndex(pool: Listing[], nowYear: number): Index {
     g.b = b.map((v, i) => (i < 3 ? Math.min(v, 0) : v));
     g.a = m.my - dot(g.b, m.mx);
   }
-  return { groups, byId, global, memo: new Map() };
+  return { groups, byId, global, fromNew: fitFromNew(groups, used, global, nowYear), memo: new Map() };
 }
+/**
+ * How a used car's price relates to its price when new: the share of the list price it keeps, by age,
+ * mileage, owners and lease/rental past. Fitted on every real used listing whose model and year are in
+ * the price list, so a model with no cars for sale can still be valued from its list price.
+ */
+function fitFromNew(groups: Map<string, Group>, used: (g: Group) => Car[], global: number[], nowYear: number): FromNew {
+  const pts: { x: number[]; z: number; make: string }[] = [];
+  for (const g of groups.values()) for (const c of used(g)) {
+    const np = newPriceFor(c.l.make, c.l.model, c.year);
+    if (np && np.year === c.year) pts.push({ x: feats(c, nowYear), z: c.y - Math.log(np.price), make: canonMake(c.l.make) });
+  }
+  if (pts.length < 200) return { a: -0.15, b: global, spread: 0.2, byMake: new Map() };
+  // Ridge regression with an intercept, pulled towards the market-wide rates.
+  const n = NF + 1, A = Array.from({ length: n }, () => new Array(n).fill(0)), B = new Array(n).fill(0);
+  for (const p of pts) {
+    const x = [1, ...p.x];
+    for (let i = 0; i < n; i++) { B[i] += x[i] * p.z; for (let j = 0; j < n; j++) A[i][j] += x[i] * x[j]; }
+  }
+  for (let i = 1; i < n; i++) { A[i][i] += PRIOR_W * 4; B[i] += PRIOR_W * 4 * global[i - 1]; }
+  const w = solve(A, B), b = w.slice(1).map((v, i) => (i < 3 ? Math.min(v, 0) : v));
+  // Some makes keep their value better than others: each make's average gap, shrunk towards zero.
+  const sum = new Map<string, [number, number]>();
+  for (const p of pts) { const r = p.z - w[0] - dot(b, p.x), e = sum.get(p.make) ?? [0, 0]; sum.set(p.make, [e[0] + r, e[1] + 1]); }
+  const byMake = new Map([...sum.entries()].map(([m, [t, n]]) => [m, t / (n + 30)]));
+  const res = pts.map((p) => Math.abs(p.z - w[0] - dot(b, p.x) - (byMake.get(p.make) ?? 0))).sort((x, y) => x - y);
+  return { a: w[0], b, spread: Math.max(0.08, res[Math.floor(res.length / 2)] * 1.4826), byMake };
+}
+
 const dot = (a: number[], b: number[]) => a.reduce((s, v, i) => s + v * b[i], 0);
 
 function indexFor(pool: Listing[], nowYear: number): Index {
@@ -200,10 +231,26 @@ function estimate(target: Listing, idx: Index, nowYear: number): MarketEstimate 
     };
   }
 
-  // Too few comparables: the model's own depreciation line, then the catalogue new price.
-  if (g && g.cars.some((c) => !sameCar(c) && !c.isNew)) {
-    const est = Math.exp(g.a + dot(g.b, xt));
+  // Too few comparables: the model's own depreciation line when it rests on a few cars, else the
+  // official new price aged at market rates, else a line through one or two cars, else the catalogue.
+  const others = (g?.cars ?? []).filter((c) => !sameCar(c) && !c.isNew);
+  const lineFrom = (n: number) => g && others.length >= n;
+  if (lineFrom(3)) {
+    const est = Math.exp(g!.a + dot(g!.b, xt));
     return { estimate: Math.round(est), low: Math.round(est * 0.88), high: Math.round(est * 1.12), comparables: comps.length, method: "depreciation", confidence: 0.2, floor: Math.round(est * 0.8) };
+  }
+  const np = newPriceFor(target.make, target.model, target.year);
+  if (np) {
+    const f = idx.fromNew, est = np.price * Math.exp(f.a + dot(f.b, xt) + (f.byMake.get(canonMake(target.make)) ?? 0)), band = Math.min(0.25, f.spread);
+    return {
+      estimate: Math.round(est), low: Math.round(est * Math.exp(-band)), high: Math.round(est * Math.exp(band)),
+      comparables: comps.length, method: "pricelist", confidence: 0.15, floor: Math.round(est * 0.8),
+      newPrice: np.price, newPriceYear: np.year,
+    };
+  }
+  if (lineFrom(1)) {
+    const est = Math.exp(g!.a + dot(g!.b, xt));
+    return { estimate: Math.round(est), low: Math.round(est * 0.85), high: Math.round(est * 1.15), comparables: comps.length, method: "depreciation", confidence: 0.1, floor: Math.round(est * 0.8) };
   }
   const cat = findCatalogModel(target.make, target.model) ?? findCatalogModel(target.make, canonModel(target.make, target.model));
   const newPrice = cat?.newPrice ?? target.price * Math.exp(-dot(idx.global, xt)); // unknown model: assume the ask is fair

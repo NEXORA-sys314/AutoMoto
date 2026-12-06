@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import DealerArea from "@/components/dealer/DealerArea";
+import { withPriceList } from "@/lib/priceList";
 import { cachedMarketView, cachedModelIndex } from "@/lib/dealCache";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +10,8 @@ export const metadata: Metadata = { title: "מחשבון ושווי שוק לס�
 
 export default async function DealerCalculatorPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const { id } = await searchParams;
-  const [index, market] = await Promise.all([cachedModelIndex(), id ? undefined : cachedMarketView()]);
+  const [poolIndex, market] = await Promise.all([cachedModelIndex(), id ? undefined : cachedMarketView()]);
+  const index = withPriceList(poolIndex);
   return (
     <>
       <Header solid />

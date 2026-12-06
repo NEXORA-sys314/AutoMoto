@@ -51,7 +51,7 @@ export async function POST(req: Request) {
       sample: isShowcaseId(listing.id) || undefined, photoCredit: isShowcaseId(listing.id) && showcasePhotos(listing.id)[0] ? commonsPage(showcasePhotos(listing.id)[0]) : undefined,
     },
     car,
-    value: { estimate: v.estimate, low: v.low, high: v.high, floor: v.floor, recommended: v.recommended, comparables: v.comparables, basis: v.basis, adjustments: v.adjustments },
+    value: { estimate: v.estimate, low: v.low, high: v.high, floor: v.floor, recommended: v.recommended, comparables: v.comparables, basis: v.basis, newPrice: v.newPrice, newPriceYear: v.newPriceYear, adjustments: v.adjustments },
     points: v.points.slice(0, 150),
     liquidity: liquidityFor(car, pool, new Date(), listing?.id),
   });
