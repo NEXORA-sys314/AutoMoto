@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Brand } from "./Header";
+import { BrandLogo } from "./Header";
 import { Facebook, Instagram, Linkedin, Whatsapp } from "./Icons";
 
 export default function Footer() {
@@ -8,7 +8,7 @@ export default function Footer() {
       <div className="container">
         <div className="footer__grid">
           <div>
-            <Brand />
+            <BrandLogo />
             <p className="footer__about">AutoMoto סורקת מודעות רכב מיד2, מ־Facebook Marketplace וממגרשים, משווה כל מחיר לשווי השוק ומסמנת לסוחרים את העסקאות שבאמת שוות קנייה.</p>
             <div className="social">
               <a href="#" aria-label="פייסבוק"><Facebook /></a>

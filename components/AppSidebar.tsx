@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useDealer } from "./dealer/useDealer";
-import { Brand } from "./Header";
+import { BrandLogo } from "./Header";
 
 const P = {
   hunt: "M11 19a8 8 0 1 0 0-16a8 8 0 0 0 0 16zM21 21l-4.3-4.3",
@@ -31,13 +31,12 @@ export default function AppSidebar({ name }: { name: string }) {
   const { dealer } = useDealer();
   // Collapsed to a narrow icon rail; remembered on this device.
   const [mini, setMini] = useState(false);
-  // The demo account starts with it folded, unless the visitor opened it before.
-  const demoStart = !!dealer?.is_demo;
+  // Starts folded, unless the visitor opened it before.
   useEffect(() => {
     let saved: string | null = null;
     try { saved = localStorage.getItem(MINI_KEY); } catch {}
-    setMini(saved === null ? demoStart : saved === "1");
-  }, [demoStart]);
+    setMini(saved !== "0");
+  }, []);
   useEffect(() => {
     document.documentElement.classList.toggle("side-mini", mini);
     return () => document.documentElement.classList.remove("side-mini");
@@ -45,7 +44,7 @@ export default function AppSidebar({ name }: { name: string }) {
   const fold = () => { const v = !mini; setMini(v); try { localStorage.setItem(MINI_KEY, v ? "1" : "0"); } catch {} };
   return (
     <aside className="side" aria-label="ניווט ראשי">
-      <div className="side__brand"><Brand />
+      <div className="side__brand"><BrandLogo />
         <button type="button" className="side__fold" onClick={fold} aria-expanded={!mini} aria-label={mini ? "הרחבת התפריט" : "כיווץ התפריט"} title={mini ? "הרחבת התפריט" : "כיווץ התפריט"}><Ic d={P.fold} /></button>
       </div>
       {dealer && (

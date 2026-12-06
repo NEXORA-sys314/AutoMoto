@@ -39,7 +39,7 @@ function ago(iso: string): string {
 }
 
 /**
- * `compact` (the demo account for now): the listings lead. Filters and the assistant start folded behind one
+ * `compact`: the listings lead. Filters and the assistant start folded behind one
  * button at every screen width, and sorting is a small dropdown.
  */
 export default function DealHunt({ index, compact = false }: { index: Record<string, string[]>; compact?: boolean }) {

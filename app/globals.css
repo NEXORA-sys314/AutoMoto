@@ -1796,7 +1796,7 @@ select { background-color: var(--bg-soft); color: var(--ink); }
 }
 .inv-card img, .flip__car img { height: auto; }
 
-/* Deal hunt, compact (demo account): listings lead; filters + assistant folded behind one button */
+/* Deal hunt, compact: listings lead; filters + assistant folded behind one button */
 .hunt--compact .hunt__filter-btn { display: inline-flex; gap: 6px; align-items: center; height: 40px; white-space: nowrap; }
 .hunt--compact .hunt__filter-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .hunt--compact .hunt__filter-btn[aria-expanded="true"] { background: var(--graphite, #1d2026); color: #fff; border-color: transparent; }
@@ -1812,7 +1812,9 @@ select { background-color: var(--bg-soft); color: var(--ink); }
   .hunt--compact .hunt__filter-btn { padding-inline: 10px; font-size: 13px; }
 }
 
-/* Full logo image in the top bar (demo account for now): always visible, also over the hero */
+/* Full logo image in the top bar and sidebar: always visible, also over the hero */
 .header .brand--img { opacity: 1 !important; pointer-events: auto !important; }
 .brand--img img { display: block; height: 36px; width: auto; }
 @media (max-width: 560px) { .brand--img img { height: 28px; } }
+
+.side__brand .brand--img img { height: 30px; }
