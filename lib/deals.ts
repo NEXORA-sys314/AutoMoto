@@ -65,8 +65,9 @@ function speedIndex(pool: Listing[], now: Date) {
  * the valuation rests on few or disagreeing comparables, and for models that sell slowly.
  * Left out: new cars, valuations from fewer than 4 comparables or with low confidence, nets under
  * MIN_NET, and asks under 55% of the estimate (usually a monthly payment, a down payment, a wreck or a typo).
+ * `extra` listings are scored the same way but never used as comparables.
  */
-export function findDeals(pool: Listing[], f: DealFilters = {}, now = new Date()): DealRow[] {
+export function findDeals(pool: Listing[], f: DealFilters = {}, now = new Date(), extra: Listing[] = []): DealRow[] {
   const minGap = (f.minGapPct ?? 7) / 100;
   const makes = f.makes?.map((m) => lc(canonMake(m)));
   // A make with models picked is narrowed to those models; a make without any stays whole.
@@ -74,7 +75,8 @@ export function findDeals(pool: Listing[], f: DealFilters = {}, now = new Date()
   const narrowed = new Set([...(models ?? [])].map((k) => k.split("|")[0]));
   const speedOf = speedIndex(pool, now);
   const rows: DealRow[] = [];
-  for (const l of pool) {
+  // `extra` are candidates valued against the pool without joining it (the demo account's sample listings).
+  for (const l of extra.length ? [...pool, ...extra] : pool) {
     if (l.price < 5000 || l.id.startsWith("demo-")) continue;
     if (l.km <= 500 && l.year >= now.getFullYear() - 1) continue; // a new car
     if (f.maxPrice && l.price > f.maxPrice) continue;

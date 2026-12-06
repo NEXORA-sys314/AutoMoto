@@ -41,6 +41,19 @@ test("deals rank by return on spend, not raw profit", () => {
   assert.equal(findDeals(pool, { sort: "profit" }, NOW)[0].l.id, dear.id);
 });
 
+test("extra candidates are scored against the pool but never value other cars", () => {
+  const pool: Listing[] = [];
+  for (let i = 0; i < 8; i++) pool.push(car("Kia", "Picanto", 2020, 60000 + i * 2000, 60000 + (i % 3) * 400));
+  const real = car("Kia", "Picanto", 2020, 66000, 46000);
+  pool.push(real);
+  const sample = car("Kia", "Picanto", 2020, 64000, 45000, { id: "show-001" });
+  const plain = findDeals(pool, {}, NOW);
+  const withSample = findDeals(pool, {}, NOW, [sample]);
+  assert.ok(withSample.some((r) => r.l.id === "show-001"));
+  assert.ok(!plain.some((r) => r.l.id === "show-001"));
+  assert.equal(withSample.find((r) => r.l.id === real.id)!.m.estimate, plain.find((r) => r.l.id === real.id)!.m.estimate);
+});
+
 import { parseBuyBox } from "./parseBuyBox";
 test("free-text buy box: prices, years, km, regions, models", () => {
   const idx = { Kia: ["Picanto", "Sportage"], Hyundai: ["i10", "Tucson"], Mazda: ["3", "CX-5"] };

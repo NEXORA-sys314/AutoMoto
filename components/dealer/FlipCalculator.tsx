@@ -15,7 +15,7 @@ import type { MakeInsight } from "@/lib/insights";
 export interface MarketView { chart: MakeInsight[]; bestMakes: MakeInsight[]; total: number }
 
 interface FlipData {
-  listing: null | { id: string; title: string; make: string; model: string; year: number; km: number; hand?: number; price: number; city?: string; imageUrl?: string; sourceUrl?: string; testValidUntil?: string };
+  listing: null | { id: string; title: string; make: string; model: string; year: number; km: number; hand?: number; price: number; city?: string; imageUrl?: string; sourceUrl?: string; testValidUntil?: string; sample?: boolean; photoCredit?: string };
   car: { make: string; model: string; year: number; km?: number; hand?: number };
   value: { estimate: number; low: number; high: number; floor: number; recommended: number; comparables: number; basis: string; adjustments: { label: string; pct: number }[] };
   liquidity: Liquidity;
@@ -153,7 +153,9 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
                 <p>{kmFmt(d.listing.km)}{d.listing.hand ? ` · יד ${d.listing.hand}` : ""}{d.listing.city ? ` · ${d.listing.city}` : ""}</p>
                 <p>מחיר מבוקש: <b className="num">{ils(d.listing.price)}</b></p>
                 <div className="flip__links">
-                  <Link href={`/car/${d.listing.id}`} className="textlink">לעמוד הרכב</Link>
+                  {d.listing.sample
+                    ? <span className="muted">מודעת דוגמה לחשבון ההדגמה{d.listing.photoCredit && <> · <a href={d.listing.photoCredit} target="_blank" rel="noreferrer" className="textlink">צילום: ויקישיתוף</a></>}</span>
+                    : <Link href={`/car/${d.listing.id}`} className="textlink">לעמוד הרכב</Link>}
                   {d.listing.sourceUrl && <a href={d.listing.sourceUrl} target="_blank" rel="noreferrer" className="textlink">למודעה המקורית</a>}
                 </div>
               </div>

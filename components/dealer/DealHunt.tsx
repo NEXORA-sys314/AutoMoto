@@ -14,6 +14,8 @@ interface Item {
   seenAt: string; previousPrice?: number; estimate: number; comparables: number; confidence?: number; gross: number; pct: number;
   prep: number; net: number; roi: number;
   speed: Liquidity["speed"]; medianDaysListed: number | null; suspicious?: boolean; floor?: number;
+  /** A sample listing of the demo account: it has no public car page, so links go to the calculator. */
+  sample?: boolean;
 }
 interface Summary { count: number; avgBuy: number; avgSale: number; avgPrep: number; avgNet: number; avgRoi: number }
 
@@ -236,9 +238,10 @@ export default function DealHunt({ index }: { index: Record<string, string[]> })
           {!busy && !items.length && !err && <p className="muted">אין כרגע רכבים שמתאימים לסינון. נסו להרחיב את טווח המחיר או להוריד את אחוז ההנחה.</p>}
           {items.map((it) => {
             const isNew = lastVisit.current > 0 && new Date(it.seenAt).getTime() > lastVisit.current;
+            const carHref = it.sample ? `/dealer/calculator?id=${encodeURIComponent(it.id)}` : `/car/${it.id}`;
             return (
               <article key={it.id} className="hunt-card">
-                <Link href={`/car/${it.id}`} className="hunt-card__img">{it.imageUrl ? <img src={it.imageUrl} alt="" loading="lazy" decoding="async" width={96} height={72} /> : <span>אין תמונה</span>}</Link>
+                <Link href={carHref} className="hunt-card__img">{it.imageUrl ? <img src={it.imageUrl} alt="" loading="lazy" decoding="async" width={96} height={72} /> : <span>אין תמונה</span>}</Link>
                 <div className="hunt-card__main">
                   <div className="hunt-card__tags">
                     {isNew && <span className="tag tag--new">חדש</span>}
@@ -247,7 +250,7 @@ export default function DealHunt({ index }: { index: Record<string, string[]> })
                     {it.sellerType === "dealer" && <span className="tag">סוחר</span>}
                     {it.suspicious && <span className="tag tag--warn" title={it.floor ? `נמוך מהמחיר הסביר הנמוך בשוק (${ils(it.floor)})` : undefined}>מחיר חשוד – לבדוק לפני קנייה</span>}
                   </div>
-                  <h3><Link href={`/car/${it.id}`}>{makeHe(it.make)} {it.model} {it.year}</Link></h3>
+                  <h3><Link href={carHref}>{makeHe(it.make)} {it.model} {it.year}</Link></h3>
                   <p className="muted">{kmFmt(it.km)}{it.hand ? ` · יד ${it.hand}` : ""}{it.city ? ` · ${it.city}` : ""}</p>
                   <p className={`hunt-card__speed flip__speed--${it.speed}`}>{SPEED_HE[it.speed]}{it.medianDaysListed !== null ? ` · ${it.medianDaysListed} ימים בממוצע` : ""}</p>
                 </div>

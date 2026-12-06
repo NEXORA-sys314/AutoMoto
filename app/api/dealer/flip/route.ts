@@ -4,6 +4,7 @@ import { approvedDealer } from "@/lib/dealer";
 import { getPool } from "@/lib/pool";
 import { valueCar } from "@/lib/valuation";
 import { liquidityFor } from "@/lib/flip";
+import { commonsPage, isShowcaseId, showcaseListings, showcasePhotos } from "@/lib/showcase";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,8 @@ const Input = z.union([z.object({ id: z.string().min(1).max(80) }), z.object({ c
  * or a car the dealer describes. The deal math itself runs in the browser so costs update live.
  */
 export async function POST(req: Request) {
-  if (!(await approvedDealer(req))) return NextResponse.json({ error: "הכלי זמין לסוחרים מאושרים בלבד" }, { status: 403 });
+  const dealer = await approvedDealer(req);
+  if (!dealer) return NextResponse.json({ error: "הכלי זמין לסוחרים מאושרים בלבד" }, { status: 403 });
   const parsed = Input.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "חסרים פרטים: יצרן, דגם ושנה" }, { status: 400 });
   const pool = await getPool({ includeDemo: false });
@@ -33,7 +35,7 @@ export async function POST(req: Request) {
   let listing = null, car;
   if ("id" in parsed.data) {
     const id = parsed.data.id;
-    listing = pool.find((l) => l.id === id) ?? null;
+    listing = (isShowcaseId(id) ? (dealer.is_demo ? showcaseListings(pool) : []) : pool).find((l) => l.id === id) ?? null;
     if (!listing) return NextResponse.json({ error: "המודעה כבר לא באוויר" }, { status: 404 });
     car = { make: listing.make, model: listing.model, year: listing.year, km: listing.km || undefined, hand: listing.hand, gearbox: listing.gearbox, fuel: listing.fuel };
   } else car = parsed.data.car;
@@ -45,6 +47,8 @@ export async function POST(req: Request) {
     listing: listing && {
       id: listing.id, title: listing.title, make: listing.make, model: listing.model, year: listing.year, km: listing.km, hand: listing.hand,
       price: listing.price, city: listing.city, imageUrl: listing.imageUrl ?? listing.images?.[0], sourceUrl: listing.sourceUrl, testValidUntil: listing.testValidUntil,
+      // Demo sample: no public car page; the photo is credited to Wikimedia Commons.
+      sample: isShowcaseId(listing.id) || undefined, photoCredit: isShowcaseId(listing.id) && showcasePhotos(listing.id)[0] ? commonsPage(showcasePhotos(listing.id)[0]) : undefined,
     },
     car,
     value: { estimate: v.estimate, low: v.low, high: v.high, floor: v.floor, recommended: v.recommended, comparables: v.comparables, basis: v.basis, adjustments: v.adjustments },
