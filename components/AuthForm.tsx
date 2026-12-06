@@ -35,7 +35,26 @@ export default function AuthForm({ initial, initialRole, next, demo: startDemo }
     setF({ ...f, business: "מגרש הדגמה", businessId: "000000018", name: "סוחר לדוגמה", phone: "050-1234567", city: "תל אביב",
       email: `demo-${tag}@example.com`, password: `Demo-${tag}-2026`, terms: true });
   };
-  useEffect(() => { if (startDemo && initialRole === "dealer") fillDemo(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  // One click into the demo: opens a fresh demo dealer account with made-up details and logs straight in.
+  async function enterDemo() {
+    if (!sb) return setState({ kind: "err", msg: "החשבונות לא זמינים כרגע" });
+    setState({ kind: "busy", msg: "demo" });
+    const tag = Math.random().toString(36).slice(2, 10);
+    const email = `demo-${tag}@example.com`, password = `Demo-${tag}-2026`;
+    const d = { business: "מגרש הדגמה", businessId: "000000018", name: "סוחר לדוגמה", phone: "050-1234567", city: "תל אביב" };
+    const { data, error } = await sb.auth.signUp({
+      email, password,
+      options: { data: { role: "dealer", full_name: d.name, phone: d.phone, business_name: d.business, city: d.city } },
+    });
+    if (error) return setState({ kind: "err", msg: heErr(error.message) });
+    if (!data.session) {
+      const login = await sb.auth.signInWithPassword({ email, password });
+      if (login.error) return setState({ kind: "err", msg: heErr(login.error.message) });
+    }
+    await sb.rpc("automoto_dealer_apply", { p_business_name: d.business, p_business_id: d.businessId, p_contact_name: d.name, p_phone: d.phone, p_city: d.city, p_demo: true });
+    router.push("/dealer");
+  }
+  useEffect(() => { if (startDemo) enterDemo(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -76,6 +95,15 @@ export default function AuthForm({ initial, initialRole, next, demo: startDemo }
       return;
     }
     router.push(next ?? "/account");
+  }
+
+  if (state.kind === "busy" && state.msg === "demo") {
+    return (
+      <div className="auth-card auth-card--done" role="status">
+        <h1>פותחים את חשבון ההדגמה…</h1>
+        <p>עוד רגע תיכנסו לאזור הסוחרים.</p>
+      </div>
+    );
   }
 
   if (state.kind === "sent") {
@@ -158,6 +186,10 @@ export default function AuthForm({ initial, initialRole, next, demo: startDemo }
       </button>
       {mode === "login" && (
         <>
+          <div className="demo-box">
+            <p>רוצים רק לראות את המערכת? כניסה לחשבון הדגמה, בלי הרשמה.</p>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={enterDemo}>כניסה להדגמה</button>
+          </div>
           <button type="button" className="textlink auth-forgot" onClick={() => { setMode("reset"); setState({ kind: "idle" }); }}>שכחתי סיסמה</button>
           <p className="auth-switch">אין לכם חשבון? <button type="button" className="textlink" onClick={() => { setMode("register"); setRole(null); setState({ kind: "idle" }); }}>הרשמה</button></p>
         </>
