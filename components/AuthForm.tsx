@@ -44,7 +44,7 @@ export default function AuthForm({ initial, initialRole, next, demo: startDemo }
     const d = { business: "מגרש הדגמה", businessId: "000000018", name: "סוחר לדוגמה", phone: "050-1234567", city: "תל אביב" };
     const { data, error } = await sb.auth.signUp({
       email, password,
-      options: { data: { role: "dealer", full_name: d.name, phone: d.phone, business_name: d.business, city: d.city } },
+      options: { data: { role: "dealer", demo: true, full_name: d.name, phone: d.phone, business_name: d.business, city: d.city } },
     });
     if (error) return setState({ kind: "err", msg: heErr(error.message) });
     if (!data.session) {

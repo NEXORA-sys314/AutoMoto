@@ -17,6 +17,15 @@ const LINKS: { href: string; label: string; badge?: string; accent?: boolean }[]
 // Signed-in work pages get the sidebar instead of the top bar.
 const APP_PAGES = /^\/(dealer|market|account)(\/|$)/;
 
+/** The full AutoMoto logo image (shown to the demo account for now). */
+export function BrandLogo() {
+  return (
+    <Link href="/" className="brand brand--img" aria-label="AutoMoto — דף הבית">
+      <img src="/logo.png" alt="AutoMoto" width={640} height={140} />
+    </Link>
+  );
+}
+
 export function Brand() {
   return (
     <Link href="/" className="brand" aria-label="AutoMoto — דף הבית">
@@ -50,7 +59,7 @@ export default function Header({ solid = false }: { solid?: boolean }) {
     {app && account && <AppSidebar name={account.name} />}
     <header className={`header ${solid ? "header--solid" : ""} ${scrolled || open ? "header--scrolled" : ""}`}>
       <div className="container header__in">
-        <Brand />
+        {account?.demo ? <BrandLogo /> : <Brand />}
         <nav className="nav" aria-label="ניווט ראשי">
           {links.map((l) => <Link key={l.label} href={l.href} aria-current={current(l)}>{l.label}{l.badge && <span className="nav-badge">{l.badge}</span>}</Link>)}
         </nav>

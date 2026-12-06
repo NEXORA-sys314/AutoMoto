@@ -12,4 +12,4 @@ export function supabase(): SupabaseClient | null {
 }
 
 export type Role = "buyer" | "dealer";
-export interface Account { id: string; email: string; name: string; role: Role; businessName?: string; phone?: string }
+export interface Account { id: string; email: string; name: string; role: Role; businessName?: string; phone?: string; demo?: boolean }

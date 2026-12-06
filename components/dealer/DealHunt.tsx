@@ -38,7 +38,11 @@ function ago(iso: string): string {
   return d === 1 ? "אתמול" : `לפני ${d} ימים`;
 }
 
-export default function DealHunt({ index }: { index: Record<string, string[]> }) {
+/**
+ * `compact` (the demo account for now): the listings lead. Filters and the assistant start folded behind one
+ * button at every screen width, and sorting is a small dropdown.
+ */
+export default function DealHunt({ index, compact = false }: { index: Record<string, string[]>; compact?: boolean }) {
   const [box, setBox] = useState<BuyBox>(DEFAULT);
   const [items, setItems] = useState<Item[]>([]);
   const [total, setTotal] = useState(0);
@@ -119,10 +123,12 @@ export default function DealHunt({ index }: { index: Record<string, string[]> })
     finally { setAsking(false); }
   }
   const toggle = <T,>(arr: T[] | undefined, v: T) => (arr?.includes(v) ? arr.filter((x) => x !== v) : [...(arr ?? []), v]);
+  // Filters in use, shown on the folded filter button.
+  const activeCount = [box.minPrice, box.maxPrice, box.minYear, box.maxYear, box.maxKm, box.makes?.length, box.regions?.length, box.privateOnly].filter(Boolean).length;
   const newCount = lastVisit.current ? items.filter((i) => new Date(i.seenAt).getTime() > lastVisit.current).length : 0;
 
   return (
-    <div className="hunt">
+    <div className={`hunt ${compact ? "hunt--compact" : ""}`}>
       <div className="hunt__bar">
         <div>
           <h1>ציד עסקאות</h1>
@@ -132,9 +138,9 @@ export default function DealHunt({ index }: { index: Record<string, string[]> })
           </p>
         </div>
         <div className="hunt__sort">
-          <label className="field field--inline"><span>מיון</span>
+          <label className="field field--inline"><span className={compact ? "sr-only" : undefined}>מיון</span>
             <select value={box.sort} onChange={(e) => update({ sort: e.target.value as BuyBox["sort"] })}>
-              <option value="roi">הכי משתלם (רווח ביחס להשקעה)</option>
+              <option value="roi">{compact ? "הכי משתלם" : "הכי משתלם (רווח ביחס להשקעה)"}</option>
               <option value="profit">רווח נקי גבוה</option>
               <option value="pct">הכי מתחת לשוק (%)</option>
               <option value="new">הכי חדשים</option>
@@ -144,11 +150,13 @@ export default function DealHunt({ index }: { index: Record<string, string[]> })
             <button className={view === "rows" ? "on" : ""} aria-pressed={view === "rows"} onClick={() => pickView("rows")} title="שורות"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" /></svg><span>שורות</span></button>
             <button className={view === "cards" ? "on" : ""} aria-pressed={view === "cards"} onClick={() => pickView("cards")} title="כרטיסים"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></svg><span>כרטיסים</span></button>
           </div>
-          <button className="btn btn--ghost btn--sm hunt__filter-btn" onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}>סינון</button>
+          <button className="btn btn--ghost btn--sm hunt__filter-btn" onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}>
+            {compact ? <><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M6 10h8M8.5 15h3" /></svg>סינון / עוזר AI{activeCount > 0 && <span className="hunt__filter-n">{activeCount}</span>}</> : "סינון"}
+          </button>
         </div>
       </div>
 
-      <div className="hunt__layout">
+      <div className={`hunt__layout ${compact && !showFilters ? "hunt__layout--folded" : ""}`}>
         <aside className={`hunt__filters ${showFilters ? "open" : ""}`} aria-label="מה אני מחפש">
           <div className="hunt__mode" role="tablist" aria-label="אופן הסינון">
             <button role="tab" aria-selected={mode === "manual"} className={mode === "manual" ? "on" : ""} onClick={() => setMode("manual")}>סינון</button>

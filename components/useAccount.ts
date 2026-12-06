@@ -9,6 +9,8 @@ const toAccount = (u: User | null | undefined): Account | null => u ? ({
   role: u.user_metadata?.role === "dealer" ? "dealer" : "buyer",
   businessName: u.user_metadata?.business_name as string | undefined,
   phone: u.user_metadata?.phone as string | undefined,
+  // Demo accounts are opened with made-up details and a demo-…@example.com address.
+  demo: u.user_metadata?.demo === true || /^demo-[a-z0-9]+@example\.com$/.test(u.email ?? ""),
 }) : null;
 
 /** The signed-in account (null when signed out; undefined while loading). */

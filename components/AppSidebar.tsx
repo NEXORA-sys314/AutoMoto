@@ -31,7 +31,13 @@ export default function AppSidebar({ name }: { name: string }) {
   const { dealer } = useDealer();
   // Collapsed to a narrow icon rail; remembered on this device.
   const [mini, setMini] = useState(false);
-  useEffect(() => { try { setMini(localStorage.getItem(MINI_KEY) === "1"); } catch {} }, []);
+  // The demo account starts with it folded, unless the visitor opened it before.
+  const demoStart = !!dealer?.is_demo;
+  useEffect(() => {
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(MINI_KEY); } catch {}
+    setMini(saved === null ? demoStart : saved === "1");
+  }, [demoStart]);
   useEffect(() => {
     document.documentElement.classList.toggle("side-mini", mini);
     return () => document.documentElement.classList.remove("side-mini");
