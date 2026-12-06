@@ -6,7 +6,7 @@
  *
  * <rows.json> is the dataset's records joined into one array, paged from
  *   https://data.gov.il/api/3/action/datastore_search?resource_id=39f455bf-6db0-4926-859d-017f34eacbcb&limit=10000&offset=N
- * (the CSV download is behind a bot wall). Run with the Supabase env set: model names are Model names are
+ * (the CSV download is behind a bot wall). Run with the Supabase env set: model names are
  * matched to the spellings the site already uses (from the live listings) so a lookup by the
  * listing's make and model finds them. Output: make → model key → { name, years: { year: [median, min, max] } }.
  */
