@@ -42,7 +42,7 @@ function ago(iso: string): string {
  * `compact`: the listings lead. Filters and the assistant start folded behind one
  * button at every screen width, and sorting is a small dropdown.
  */
-export default function DealHunt({ index, compact = false }: { index: Record<string, string[]>; compact?: boolean }) {
+export default function DealHunt({ index, compact = false, demo = false }: { index: Record<string, string[]>; compact?: boolean; demo?: boolean }) {
   const [box, setBox] = useState<BuyBox>(DEFAULT);
   const [items, setItems] = useState<Item[]>([]);
   const [total, setTotal] = useState(0);
@@ -53,10 +53,16 @@ export default function DealHunt({ index, compact = false }: { index: Record<str
   const [showFilters, setShowFilters] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [view, setView] = useState<"rows" | "cards">("rows");
-  const [mode, setMode] = useState<"manual" | "ai">("manual");
+  const [mode, setMode] = useState<"manual" | "ai">(compact ? "ai" : "manual");
   const [ask, setAsk] = useState("");
   const [asking, setAsking] = useState(false);
-  const [askMsg, setAskMsg] = useState("");
+  const [refining, setRefining] = useState(false);
+  const [chat, setChat] = useState<Msg[]>([{ who: "bot", text: GREETING, chips: GREETING_CHIPS }]);
+  const chatEnd = useRef<HTMLDivElement>(null);
+  useEffect(() => { chatEnd.current?.scrollIntoView({ block: "nearest" }); }, [chat]);
+  // Demo: a card whose photo fails to load is dropped, so the feed stays presentable.
+  const [broken, setBroken] = useState<Set<string>>(new Set());
+  const dropBroken = (id: string) => demo && setBroken((b) => new Set(b).add(id));
   const lastVisit = useRef<number>(0);
   const sortedMakes = useMemo(() => Object.keys(index).sort((a, b) => makeHe(a).localeCompare(makeHe(b), "he")), [index]);
   // canonKey → display name, for the models of the picked makes.
@@ -70,17 +76,18 @@ export default function DealHunt({ index, compact = false }: { index: Record<str
     return [...modelNames.entries()].filter(([, v]) => picked.includes(v.make)).filter(([k]) => !box.models?.includes(k));
   }, [modelNames, box.makes, box.models]);
 
-  const load = useCallback(async (b: BuyBox, p: number) => {
+  const load = useCallback(async (b: BuyBox, p: number): Promise<{ total: number; items: Item[] } | null> => {
     setBusy(true); setErr("");
     try {
       const res = await dealerFetch("/api/dealer/deals", { ...b, page: p });
       const data = await res.json();
-      if (!res.ok) { setErr(data.error ?? "הטעינה נכשלה"); return; }
+      if (!res.ok) { setErr(data.error ?? "הטעינה נכשלה"); return null; }
       setTotal(data.total);
       if (p === 0) setSummary(data.summary ?? null);
       setItems((prev) => (p === 0 ? data.items : [...prev, ...data.items]));
       setPage(p);
-    } catch { setErr("הטעינה נכשלה. נסו שוב."); }
+      return data;
+    } catch { setErr("הטעינה נכשלה. נסו שוב."); return null; }
     finally { setBusy(false); }
   }, []);
 
@@ -108,20 +115,36 @@ export default function DealHunt({ index, compact = false }: { index: Record<str
     const makes = toggle(box.makes, m);
     update({ makes, models: box.models?.filter((k) => makes.includes(modelNames.get(k)?.make ?? "")) });
   };
-  async function runAsk(e: React.FormEvent) {
-    e.preventDefault();
-    if (ask.trim().length < 2) return;
-    setAsking(true); setAskMsg("");
+  // The assistant: questions about the screen get a short explanation; anything else is read as a search.
+  async function send(text: string) {
+    const q = text.trim();
+    if (q.length < 2 || asking) return;
+    setAsk("");
+    const say = (m: Msg) => setChat((c) => [...c, m]);
+    say({ who: "me", text: q });
+    if (/^(להתחיל מחדש|איפוס|נקה)/.test(q)) {
+      const b: BuyBox = { ...DEFAULT, sort: box.sort };
+      setBox(b); setSaved(""); setRefining(false);
+      const got = await load(b, 0);
+      say({ who: "bot", text: `איפסתי את הסינון. ${got ? `מוצגים ${got.total.toLocaleString("he-IL")} רכבים מתחת לשווי השוק.` : ""} מה מחפשים?`, chips: GREETING_CHIPS.slice(0, 3) });
+      return;
+    }
+    const faq = explain(q);
+    if (faq) { say({ who: "bot", text: faq }); return; }
+    setAsking(true);
     try {
-      const res = await dealerFetch("/api/dealer/parse", { text: ask });
+      const res = await dealerFetch("/api/dealer/parse", { text: q });
       const data = await res.json();
-      if (!res.ok) { setAskMsg(data.error ?? "לא הצלחנו להבין. נסו לנסח אחרת."); return; }
-      const b: BuyBox = { ...DEFAULT, sort: box.sort, ...data.box };
-      setBox(b); setSaved(""); load(b, 0);
-      setAskMsg(Object.keys(data.box).length ? "הסינון עודכן לפי הבקשה. אפשר לדייק כאן או בסינון הידני." : "לא זיהינו דרישות ספציפיות, מוצגים כל הרכבים.");
-    } catch { setAskMsg("לא הצלחנו להבין. נסו שוב."); }
+      if (!res.ok) { say({ who: "bot", text: data.error ?? "לא הצלחתי להבין. נסו לנסח אחרת, למשל: \"פיקנטו עד 40 אלף, 2018 ומעלה\"." }); return; }
+      // After the first search, each message refines the current filters ("רק פרטיים", "עד 100 אלף ק״מ").
+      const b: BuyBox = refining ? { ...box, ...data.box } : { ...DEFAULT, sort: box.sort, ...data.box };
+      setBox(b); setSaved(""); setRefining(true);
+      const got = await load(b, 0);
+      say({ who: "bot", text: resultReply(b, got, modelNames), chips: got?.total ? FOLLOW_UPS : undefined });
+    } catch { say({ who: "bot", text: "משהו השתבש. נסו שוב." }); }
     finally { setAsking(false); }
   }
+  function runAsk(e: React.FormEvent) { e.preventDefault(); send(ask); }
   const toggle = <T,>(arr: T[] | undefined, v: T) => (arr?.includes(v) ? arr.filter((x) => x !== v) : [...(arr ?? []), v]);
   // Filters in use, shown on the folded filter button.
   const activeCount = [box.minPrice, box.maxPrice, box.minYear, box.maxYear, box.maxKm, box.makes?.length, box.regions?.length, box.privateOnly].filter(Boolean).length;
@@ -163,17 +186,27 @@ export default function DealHunt({ index, compact = false }: { index: Record<str
             <button role="tab" aria-selected={mode === "ai"} className={mode === "ai" ? "on" : ""} onClick={() => setMode("ai")}>✦ עוזר אישי</button>
           </div>
           {mode === "ai" ? (
-            <form className="hunt__ask" onSubmit={runAsk}>
-              <label className="field"><span>מה אתם מחפשים?</span>
-                <textarea rows={5} value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={600}
-                  placeholder={"למשל: פיקנטו או i10 עד 40 אלף, 2019 ומעלה, עד 120 אלף ק״מ, במרכז, רק פרטיים"}
-                  onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) runAsk(e); }} />
-              </label>
-              <button className="btn btn--primary btn--block" disabled={asking || ask.trim().length < 2}>{asking ? "מסננים…" : "סננו לי"}</button>
-              {askMsg && <p className="muted small" role="status">{askMsg}</p>}
+            <div className="hunt__ask">
+              <div className="hchat" aria-live="polite">
+                {chat.map((m, i) => (
+                  <div key={i} className={`hchat__msg hchat__msg--${m.who}`}>
+                    <p>{m.text}</p>
+                    {m.chips && i === chat.length - 1 && !asking && (
+                      <div className="hchat__chips">{m.chips.map((c) => <button key={c} type="button" className="chip" onClick={() => send(c)}>{c}</button>)}</div>
+                    )}
+                  </div>
+                ))}
+                {asking && <div className="hchat__msg hchat__msg--bot hchat__typing"><p>מחפש<span>.</span><span>.</span><span>.</span></p></div>}
+                <div ref={chatEnd} />
+              </div>
+              <form className="hchat__form" onSubmit={runAsk}>
+                <textarea rows={2} value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={600} aria-label="מה אתם מחפשים?"
+                  placeholder={"מה אתם מחפשים? או שאלו: מה זה רווח נקי?"}
+                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(ask); } }} />
+                <button className="btn btn--primary" disabled={asking || ask.trim().length < 2} aria-label="שליחה">{asking ? "…" : "שליחה"}</button>
+              </form>
               <BoxSummary box={box} modelNames={modelNames} />
-              <p className="muted small">העוזר ממלא את הסינון בשבילכם. אפשר לעבור ל"סינון" כדי לראות ולשנות כל שדה.</p>
-            </form>
+            </div>
           ) : (<>
           <h2>מה אני קונה</h2>
           <div className="field-pair">
@@ -244,12 +277,12 @@ export default function DealHunt({ index, compact = false }: { index: Record<str
           {err && <p className="form-msg form-msg--err" role="alert">{err}</p>}
           {busy && !items.length && Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton hunt__skel" />)}
           {!busy && !items.length && !err && <p className="muted">אין כרגע רכבים שמתאימים לסינון. נסו להרחיב את טווח המחיר או להוריד את אחוז ההנחה.</p>}
-          {items.map((it) => {
+          {items.filter((it) => !broken.has(it.id)).map((it) => {
             const isNew = lastVisit.current > 0 && new Date(it.seenAt).getTime() > lastVisit.current;
             const carHref = it.sample ? `/dealer/calculator?id=${encodeURIComponent(it.id)}` : `/car/${it.id}`;
             return (
               <article key={it.id} className="hunt-card">
-                <Link href={carHref} className="hunt-card__img">{it.imageUrl ? <img src={it.imageUrl} alt="" loading="lazy" decoding="async" width={96} height={72} /> : <span>אין תמונה</span>}</Link>
+                <Link href={carHref} className="hunt-card__img">{it.imageUrl ? <img src={it.imageUrl} alt="" loading="lazy" decoding="async" width={96} height={72} onError={() => dropBroken(it.id)} /> : <span>אין תמונה</span>}</Link>
                 <div className="hunt-card__main">
                   <div className="hunt-card__tags">
                     {isNew && <span className="tag tag--new">חדש</span>}
@@ -269,7 +302,7 @@ export default function DealHunt({ index, compact = false }: { index: Record<str
                 </div>
                 <div className="hunt-card__actions">
                   <Link href={`/dealer/calculator?id=${encodeURIComponent(it.id)}`} className="btn btn--primary btn--sm">חישוב עסקה</Link>
-                  {it.sourceUrl && <a href={it.sourceUrl} target="_blank" rel="noreferrer" className="btn btn--ghost btn--sm">למודעה</a>}
+                  <a href={it.sample ? `/dealer/ad/${encodeURIComponent(it.id)}` : it.sourceUrl ?? `/car/${it.id}`} target="_blank" rel="noreferrer" className="btn btn--ghost btn--sm">למודעה</a>
                 </div>
               </article>
             );
@@ -283,6 +316,57 @@ export default function DealHunt({ index, compact = false }: { index: Record<str
       </div>
     </div>
   );
+}
+
+interface Msg { who: "bot" | "me"; text: string; chips?: string[] }
+
+const GREETING_CHIPS = ["רכב קטן עד 40 אלף, 2018 ומעלה", "משפחתי עד 70 אלף, רק פרטיים", "הכי מתחת לשוק בצפון", "מה זה רווח נקי?", "איך אתם יודעים מה שווי השוק?"];
+const FOLLOW_UPS = ["רק פרטיים", "עד 100 אלף ק״מ", "מה זה מחיר חשוד?", "איך מחושב הרווח?", "להתחיל מחדש"];
+const GREETING =
+  "היי, אני העוזר האישי של ציד העסקאות. כתבו לי במילים שלכם מה אתם מחפשים, ואני אסנן בשבילכם את המודעות ואסביר מה מצאתי. אפשר גם לשאול אותי על כל מספר במסך.";
+
+/** Short answers to questions about what the screen shows. */
+const FAQ: [RegExp, string][] = [
+  [/רווח|מחושב|נקי|להרוויח/, "רווח נקי משוער = מחיר המכירה הצפוי (3% מתחת לשווי השוק) פחות המחיר המבוקש ופחות עלות הכנה: טסט, טיפול, ניקוי, העברה ופרסום, ועוד בלמים וצמיגים לרכב עם הרבה ק״מ. \"על ההשקעה\" אומר כמה מרוויחים על כל שקל שנכנס לרכב. במחשבון אפשר לשים את המחירים של המוסך שלכם."],
+  [/שווי|שוק|הערכה|יודעים/, "שווי השוק מחושב מרכבים דומים שמוצעים עכשיו למכירה: אותו דגם, שנתון קרוב, עם תיקון לפי קילומטראז׳ ויד. ככל שיש יותר רכבים דומים, ההערכה בטוחה יותר, והמיון מוריד בדירוג רכבים שההערכה שלהם פחות ודאית."],
+  [/חשוד|מוזר|זול מדי/, "\"מחיר חשוד\" אומר שהמחיר נמוך מהמחיר הסביר הנמוך בשוק לרכב כזה. לפעמים זו עסקה, אבל לרוב זה רמז לתאונה, לתקלה או למודעה לא אמינה (למשל מקדמה שנרשמה כמחיר). כדאי לבדוק לפני שנוסעים."],
+  [/מהר|לאט|ימים|נמכר/, "\"נמכר מהר\" או \"נמכר לאט\" נמדד לפי כמה ימים רכבים דומים (אותו דגם, שנה ±2) נשארים באוויר. רכב שנמכר מהר מחזיר את הכסף מהר, ולכן מקבל עדיפות במיון \"הכי משתלם\"."],
+  [/מיון|משתלם|דירוג|סדר/, "\"הכי משתלם\" מדרג לפי הרווח ביחס לכסף שמושקע ברכב, ומתחשב גם בכמה ההערכה בטוחה ובכמה מהר הדגם נמכר. אפשר למיין גם לפי רווח נקי, לפי אחוז מתחת לשוק או לפי המודעות החדשות."],
+  [/חדש|עדכון|מתעדכן/, "המודעות נסרקות כל יום ממקורות יד שנייה. רכבים שעלו מאז הביקור הקודם שלכם מסומנים \"חדש\"."],
+];
+function explain(q: string): string | null {
+  if (!/[?？]|^(מה|איך|למה|כמה|מתי|האם|תסביר|הסבר)/.test(q.trim())) return null;
+  // A question with numbers or car names ("מה יש עד 40 אלף?") is a search, not a question about the screen.
+  if (/\d/.test(q)) return null;
+  return FAQ.find(([r]) => r.test(q))?.[1] ?? null;
+}
+
+/** The assistant's reply after a search: what it understood, how many deals, and the best one. */
+function resultReply(b: BuyBox, got: { total: number; items: Item[] } | null, modelNames: Map<string, { make: string; name: string }>): string {
+  if (!got) return "לא הצלחתי לטעון תוצאות. נסו שוב.";
+  const parts = describeBox(b, modelNames);
+  const what = parts.length ? `הבנתי: ${parts.join(" · ")}.` : "לא זיהיתי דרישות מיוחדות, אז אני מציג את כל העסקאות.";
+  if (!got.total) return `${what} כרגע אין רכבים שמתאימים לכל התנאים. נסו להרחיב את טווח המחיר או את השנים.`;
+  const top = got.items[0];
+  const avgNet = Math.round(got.items.slice(0, 10).reduce((s, i) => s + i.net, 0) / Math.min(10, got.items.length) / 100) * 100;
+  return `${what} מצאתי ${got.total.toLocaleString("he-IL")} רכבים מתחת לשווי השוק. ` +
+    `הכי משתלם עכשיו: ${makeHe(top.make)} ${top.model} ${top.year} ב־${ils(top.price)}, ${top.pct}% מתחת לשוק, רווח נקי משוער ${ils(top.net)}. ` +
+    `בעשרת הראשונים הרווח הנקי הממוצע הוא כ־${ils(avgNet)}. לחצו "חישוב עסקה" ליד רכב כדי לראות כמה מקסימום לשלם.`;
+}
+
+function describeBox(box: BuyBox, modelNames: Map<string, { make: string; name: string }>): string[] {
+  const parts: string[] = [];
+  const cars = box.models?.length
+    ? box.models.map((k) => { const v = modelNames.get(k); return v ? `${makeHe(v.make)} ${v.name}` : k; })
+    : box.makes?.map(makeHe) ?? [];
+  if (cars.length) parts.push(cars.join(", "));
+  if (box.minPrice || box.maxPrice) parts.push(box.minPrice && box.maxPrice ? `${ils(box.minPrice)}–${ils(box.maxPrice)}` : box.maxPrice ? `עד ${ils(box.maxPrice)}` : `מ־${ils(box.minPrice!)}`);
+  if (box.minYear || box.maxYear) parts.push(box.minYear && box.maxYear ? `${box.minYear}–${box.maxYear}` : box.minYear ? `${box.minYear} ומעלה` : `עד ${box.maxYear}`);
+  if (box.maxKm) parts.push(`עד ${kmFmt(box.maxKm)}`);
+  if (box.regions?.length) parts.push(box.regions.map((r) => REGION_HE[r]).join(", "));
+  if (box.privateOnly) parts.push("רק פרטיים");
+  if (box.minGapPct && box.minGapPct !== 7) parts.push(`לפחות ${box.minGapPct}% מתחת לשוק`);
+  return parts;
 }
 
 /** The current filters in words, under the assistant, so the dealer sees what it understood. */

@@ -15,7 +15,7 @@ const LINKS: { href: string; label: string; badge?: string; accent?: boolean }[]
   { href: "/market", label: "מחירי שוק" },
 ];
 // Signed-in work pages get the sidebar instead of the top bar.
-const APP_PAGES = /^\/(dealer|market|account)(\/|$)/;
+const APP_PAGES = /^\/(dealer(?!\/ad\/)|market|account)(\/|$)/;
 
 /** The full AutoMoto logo image. */
 export function BrandLogo() {

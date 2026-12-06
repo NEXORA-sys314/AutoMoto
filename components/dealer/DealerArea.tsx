@@ -17,7 +17,7 @@ export default function DealerArea(props: Props) {
       {(dealer) => (
         <main id="main" tabIndex={-1}>
           <DealerNav dealer={dealer} />
-          {props.view === "hunt" && <DealHunt index={props.index} compact />}
+          {props.view === "hunt" && <DealHunt index={props.index} compact demo={!!dealer.is_demo} />}
           {props.view === "inventory" && <Inventory dealer={dealer} />}
           {props.view === "leads" && <Leads dealer={dealer} />}
           {props.view === "calculator" && (

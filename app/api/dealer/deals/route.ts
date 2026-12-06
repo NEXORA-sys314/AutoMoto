@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { approvedDealer } from "@/lib/dealer";
-import { getPool } from "@/lib/pool";
-import { findDeals, seenAt, summarizeDeals } from "@/lib/deals";
-import { isShowcaseId, showcaseListings } from "@/lib/showcase";
+import { canonKey, canonMake } from "@/lib/carNames";
+import { cachedDeals, type CachedDeal } from "@/lib/dealCache";
 
 export const dynamic = "force-dynamic";
 
@@ -31,21 +30,59 @@ export async function POST(req: Request) {
   const parsed = Input.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "סינון לא תקין" }, { status: 400 });
   const f = parsed.data;
-  const pool = await getPool({ includeDemo: false });
-  const now = new Date();
-  // The demo account also gets sample listings, so a customer demo shows a full feed. Real dealers never do.
-  const rows = findDeals(pool, f, now, dealer.is_demo ? showcaseListings(pool, now) : []);
+  const { real, samples } = await cachedDeals();
+  // The demo account also gets sample listings, so a customer demo shows a full feed (real dealers never do),
+  // and only listings with a photo, so every card is presentable.
+  const all = dealer.is_demo ? [...real, ...samples].filter((d) => d.imageUrl) : real;
+  const rows = sortDeals(all.filter(matches(f)), f.sort ?? "roi");
 
   const page = f.page ?? 0;
-  const items = rows.slice(page * PAGE, page * PAGE + PAGE).map(({ l, m, gross, pct, prep, net, roi, speed, medianDaysListed, suspicious }) => {
-    return {
-      id: l.id, title: l.title, make: l.make, model: l.model, year: l.year, km: l.km, hand: l.hand, price: l.price,
-      city: l.city, region: l.region, imageUrl: l.imageUrl ?? l.images?.[0], source: l.source, sourceHost: l.sourceHost, sourceUrl: l.sourceUrl,
-      sellerType: l.sellerType, seenAt: seenAt(l), previousPrice: l.previousPrice, sample: isShowcaseId(l.id) || undefined,
-      estimate: Math.round(m.estimate / 500) * 500, comparables: m.comparables, confidence: m.confidence, gross, pct, prep, net, roi, speed, medianDaysListed, suspicious,
-      floor: m.floor ? Math.round(m.floor / 500) * 500 : undefined,
-    };
+  const items = rows.slice(page * PAGE, page * PAGE + PAGE).map(({ score: _s, estimate, floor, ...d }) => {
+    void _s;
+    return { ...d, estimate: Math.round(estimate / 500) * 500, floor: floor ? Math.round(floor / 500) * 500 : undefined };
   });
-  const summary = f.models?.length && page === 0 ? summarizeDeals(rows) : null;
+  const summary = f.models?.length && page === 0 ? summarize(rows) : null;
   return NextResponse.json({ total: rows.length, page, pageSize: PAGE, items, summary });
+}
+
+type F = z.infer<typeof Input>;
+const lc = (s: string) => s.toLowerCase();
+
+/** The same filters as findDeals, applied to the cached deal list. */
+function matches(f: F) {
+  const minGap = (f.minGapPct ?? 7) / 100;
+  const makes = f.makes?.map((m) => lc(canonMake(m)));
+  const models = f.models?.length ? new Set(f.models) : null;
+  const narrowed = new Set([...(models ?? [])].map((k) => k.split("|")[0]));
+  return (d: CachedDeal) => {
+    if (d.price / d.estimate > 1 - minGap) return false;
+    if (f.maxPrice && d.price > f.maxPrice) return false;
+    if (f.minPrice && d.price < f.minPrice) return false;
+    if (makes?.length && !makes.includes(lc(canonMake(d.make)))) return false;
+    const key = canonKey(d);
+    if (models && narrowed.has(key.split("|")[0]) && !models.has(key)) return false;
+    if (f.minYear && d.year < f.minYear) return false;
+    if (f.maxYear && d.year > f.maxYear) return false;
+    if (f.maxKm && d.km > f.maxKm) return false;
+    if (f.regions?.length && (!d.region || !f.regions.includes(d.region))) return false;
+    if (f.privateOnly && d.sellerType === "dealer") return false;
+    return true;
+  };
+}
+
+function sortDeals(rows: CachedDeal[], sort: NonNullable<F["sort"]>) {
+  return rows.sort((a, b) =>
+    sort === "new" ? +new Date(b.seenAt) - +new Date(a.seenAt)
+    : sort === "pct" ? b.pct - a.pct
+    : sort === "profit" ? b.net - a.net
+    : b.score - a.score);
+}
+
+function summarize(rows: CachedDeal[]) {
+  if (!rows.length) return null;
+  const avg = (f: (r: CachedDeal) => number) => Math.round(rows.reduce((s, r) => s + f(r), 0) / rows.length);
+  return {
+    count: rows.length, avgBuy: avg((r) => r.price), avgSale: avg((r) => r.estimate * 0.97), avgPrep: avg((r) => r.prep),
+    avgNet: avg((r) => r.net), avgRoi: Math.round((rows.reduce((s, r) => s + r.roi, 0) / rows.length) * 10) / 10,
+  };
 }

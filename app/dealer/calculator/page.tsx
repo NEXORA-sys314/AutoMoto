@@ -2,19 +2,14 @@ import type { Metadata } from "next";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import DealerArea from "@/components/dealer/DealerArea";
-import { getPool } from "@/lib/pool";
-import { makeModelIndex } from "@/lib/valuation";
-import { computeInsights } from "@/lib/insights";
+import { cachedMarketView, cachedModelIndex } from "@/lib/dealCache";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "מחשבון ושווי שוק לסוחרים — כמה לשלם על רכב", robots: { index: false, follow: true } };
 
 export default async function DealerCalculatorPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   const { id } = await searchParams;
-  const pool = await getPool({ includeDemo: false });
-  const index = makeModelIndex(pool);
-  const ins = id ? null : computeInsights(pool);
-  const market = ins ? { chart: ins.chart, bestMakes: ins.bestMakes, total: ins.totalListings } : undefined;
+  const [index, market] = await Promise.all([cachedModelIndex(), id ? undefined : cachedMarketView()]);
   return (
     <>
       <Header solid />

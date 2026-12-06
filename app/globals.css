@@ -1818,3 +1818,23 @@ select { background-color: var(--bg-soft); color: var(--ink); }
 @media (max-width: 560px) { .brand--img img { height: 28px; } }
 
 .side__brand .brand--img img { height: 30px; }
+
+/* Deal hunt assistant as a short conversation */
+.hchat { display: grid; gap: 10px; max-height: 360px; overflow-y: auto; padding: 2px; }
+.hchat__msg { max-width: 92%; }
+.hchat__msg p { margin: 0; padding: 10px 12px; border-radius: 14px; font-size: 14px; line-height: 1.55; white-space: pre-line; }
+.hchat__msg--bot { justify-self: start; }
+.hchat__msg--bot p { background: var(--bg-soft); color: var(--ink); border-start-start-radius: 4px; }
+.hchat__msg--me { justify-self: end; }
+.hchat__msg--me p { background: var(--orange); color: #fff; border-start-end-radius: 4px; }
+.hchat__chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.hchat__chips .chip { font-size: 13px; }
+.hchat__typing span { animation: hchat-dot 1.2s infinite; }
+.hchat__typing span:nth-child(2) { animation-delay: .2s; } .hchat__typing span:nth-child(3) { animation-delay: .4s; }
+@keyframes hchat-dot { 0%, 60%, 100% { opacity: .2 } 30% { opacity: 1 } }
+.hchat__form { display: flex; gap: 8px; align-items: end; margin-top: 10px; }
+.hchat__form textarea { flex: 1; min-width: 0; resize: none; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 14px; }
+.hchat__form .btn { height: 44px; padding-inline: 14px; }
+.ad-seller { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.ad-seller div { display: grid; gap: 2px; }
+.ad-seller div span { color: var(--ink-2); font-size: 15px; text-align: end; }

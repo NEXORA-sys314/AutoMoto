@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import DealerArea from "@/components/dealer/DealerArea";
-import { getPool } from "@/lib/pool";
-import { makeModelIndex } from "@/lib/valuation";
+import { cachedModelIndex } from "@/lib/dealCache";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -13,8 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function DealerPage() {
-  const pool = await getPool({ includeDemo: false });
-  const index = makeModelIndex(pool);
+  const index = await cachedModelIndex();
   return (
     <>
       <Header solid />
