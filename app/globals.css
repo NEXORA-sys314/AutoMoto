@@ -2369,3 +2369,28 @@ select { background-color: var(--bg-soft); color: var(--ink); }
 .mkt__table .flag { margin-inline-end: 4px; }
 @media (max-width: 900px) { .perf__grid { grid-template-columns: minmax(0, 1fr); } }
 .mkt__trend { max-width: 760px; max-height: 240px; margin-inline: auto; direction: ltr; }
+
+/* ---------- Phase 9: one look for the internal workspace (spec 23) ----------
+   Premium automotive: light grey canvas, white cards with a hairline border, slightly sharper corners,
+   orange only for emphasis, tighter headings. The home page keeps its own experiential style. */
+.dealer-page { --radius-sm: 4px; --radius: 6px; --radius-lg: 8px; background: var(--bg-soft); }
+.dealer-page .btn, .dealer-page .btn--ghost-light, .dealer-page .chip, .dealer-page .seg, .dealer-page .icon-btn, .dealer-page .hunt__mode,
+.dealer-page .input, .dealer-page select, .dealer-page textarea,
+.dealer-page input:not([type=checkbox]):not([type=radio]):not([type=range]) { border-radius: 6px; }
+.dealer-page .seg button, .dealer-page .hunt__mode button, .dealer-page .tasks li, .dealer-page .ptasks li, .dealer-page .lead__notes,
+.dealer-page .tl, .dealer-page .lead__reply, .dealer-page .lead__interest, .dealer-page .pv, .dealer-page .pv__img, .dealer-page .studio__pv,
+.dealer-page .studio__thumbs button, .dealer-page .inv-card img, .dealer-page .cf__src img, .dealer-page .pubc__head img, .dealer-page .photos__item,
+.dealer-page .photos__add, .dealer-page .flip__bar, .dealer-page .peek-card__profit, .dealer-page .agent__bubble, .dealer-page .agent__form textarea { border-radius: 4px; }
+/* Cards: the same surface everywhere. */
+.dealer-page :is(.biz__block, .mkt__box, .mkt__head, .mkt__tile, .inv-stats > div, .lead, .flip__box, .pubc__acc, .pubc__head, .pubc__sec, .inv-card) {
+  background: #fff; border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(11, 13, 16, .04);
+}
+.dealer-page :is(.mkt__tile, .inv-card):hover { border-color: var(--orange); }
+/* Type: one heading scale, tighter and less round. */
+.dealer-page .hunt__bar h1 { font-weight: 800; letter-spacing: -.025em; position: relative; padding-bottom: 10px; }
+.dealer-page .hunt__bar h1::after { content: ""; position: absolute; inset-inline-start: 0; bottom: 0; width: 28px; height: 3px; background: var(--orange); }
+.dealer-page :is(.biz__block, .mkt__box, .pubc__sec, .flip__box) > h2,
+.dealer-page :is(.biz__block, .mkt__box) > :is(.perf__head, .mkt__tools) h2 { font-size: 15px; font-weight: 700; letter-spacing: .01em; }
+.dealer-page :is(.inv-stats span, .mkt__tile span, .mkt__kpis dt) { letter-spacing: .01em; }
+.dealer-page .num { font-variant-numeric: tabular-nums; }
+.dealer-page .mkt__hero { border-radius: var(--radius-lg); }

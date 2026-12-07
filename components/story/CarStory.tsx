@@ -130,13 +130,18 @@ export default function CarStory({ finale = { chart: [], deals: [] } }: { finale
     let cleanup = () => {};
     // The 3D scene (three.js and a 9–15MB car model) is not fetched with the page, so the hero and the
     // first screen open without competing with it for bandwidth.
-    // Starts when the story scrolls into view, or a few seconds after the page has loaded, whichever is first.
+    // Starts as the story comes near, or (on a desktop) a few seconds after the page has loaded, whichever is first.
     let started = false;
     const start = () => { if (started) return; started = true; near.disconnect(); clearTimeout(idle); init(); };
-    const near = new IntersectionObserver((es) => { if (es.some((e) => e.intersectionRatio > 0)) start(); }, { threshold: [0, 0.01] });
-    if (section.current) near.observe(section.current);
     let idle: ReturnType<typeof setTimeout> | undefined;
-    const afterLoad = () => { idle = setTimeout(start, 4000); };
+    // The early download on idle is for desktops only: on a phone, or with data saving on, the model
+    // (several MB) is fetched only when the visitor actually scrolls toward the story.
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    const frugal = window.innerWidth < 760 || !!conn?.saveData || /(^|-)2g|3g/.test(conn?.effectiveType ?? "");
+    const afterLoad = () => { if (!frugal) idle = setTimeout(start, 4000); };
+    // Begins a little before the story is reached, so the car is usually ready when it is.
+    const near = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) start(); }, { rootMargin: frugal ? "0px 0px -15% 0px" : "600px 0px", threshold: [0] });
+    if (section.current) near.observe(section.current);
     if (document.readyState === "complete") afterLoad(); else window.addEventListener("load", afterLoad, { once: true });
     const init = () => (async () => {
       const THREE = await import("three");
