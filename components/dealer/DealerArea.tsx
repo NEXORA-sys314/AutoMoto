@@ -6,6 +6,8 @@ import Tracked from "./Tracked";
 import Business from "./Business";
 import Inventory from "./Inventory";
 import Leads from "./Leads";
+import AgentChat from "./agent/AgentChat";
+import AgentBubble from "./agent/AgentBubble";
 
 type Props =
   | { view: "hunt"; index: Record<string, string[]> }
@@ -14,7 +16,8 @@ type Props =
   | { view: "tracked" }
   | { view: "business" }
   | { view: "inventory" }
-  | { view: "leads" };
+  | { view: "leads" }
+  | { view: "agent" };
 
 export default function DealerArea(props: Props) {
   return (
@@ -36,6 +39,16 @@ export default function DealerArea(props: Props) {
             </>
           )}
           {props.view === "leads" && <Leads dealer={dealer} />}
+          {props.view === "agent" && (
+            <>
+              <div className="hunt__bar"><div>
+                <h1>העוזר האישי</h1>
+                <p className="muted">שואלים במילים שלכם: עסקאות, ניתוח רכב, מלאי ומצב העסק. כל שינוי מחכה לאישור שלכם, והמספרים מחושבים במערכת, לא בניחוש.</p>
+              </div></div>
+              <AgentChat demo={!!dealer.is_demo} full />
+            </>
+          )}
+          {props.view !== "agent" && <AgentBubble demo={!!dealer.is_demo} />}
           {props.view === "calculator" && (
             <>
               <div className="hunt__bar"><div>

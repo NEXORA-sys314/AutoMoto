@@ -1,13 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { approvedDealer } from "@/lib/dealer";
-import { getPool } from "@/lib/pool";
-import { valueCar } from "@/lib/valuation";
 import { liquidityFor } from "@/lib/flip";
-import { cachedHistory } from "@/lib/dealCache";
-import { statsFor } from "@/lib/marketHistory";
-import { similarIndex, type SellInput } from "@/lib/sellability";
-import { commonsPage, isShowcaseId, showcaseListings, showcasePhotos } from "@/lib/showcase";
+import { analyzeCar } from "@/lib/carAnalysis";
+import { commonsPage, isShowcaseId, showcasePhotos } from "@/lib/showcase";
 
 export const dynamic = "force-dynamic";
 
@@ -33,26 +29,9 @@ export async function POST(req: Request) {
   if (!dealer) return NextResponse.json({ error: "הכלי זמין לסוחרים מאושרים בלבד" }, { status: 403 });
   const parsed = Input.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "חסרים פרטים: יצרן, דגם ושנה" }, { status: 400 });
-  const pool = await getPool({ includeDemo: false });
-
-  let listing = null, car;
-  if ("id" in parsed.data) {
-    const id = parsed.data.id;
-    listing = (isShowcaseId(id) ? (dealer.is_demo ? showcaseListings(pool) : []) : pool).find((l) => l.id === id) ?? null;
-    if (!listing) return NextResponse.json({ error: "המודעה כבר לא באוויר" }, { status: 404 });
-    car = { make: listing.make, model: listing.model, year: listing.year, km: listing.km || undefined, hand: listing.hand, gearbox: listing.gearbox, fuel: listing.fuel };
-  } else car = parsed.data.car;
-
-  const others = listing ? pool.filter((l) => l.id !== listing!.id) : pool;
-  const v = valueCar(car, others);
-  if (!v) return NextResponse.json({ error: "אין מספיק רכבים דומים בשוק כדי להעריך את הדגם הזה." }, { status: 404 });
-  // Sellability against similar cars, at the asking price (or the recommended price for a described car).
-  const hist = await cachedHistory().catch(() => null);
-  const sim = similarIndex(pool)({ ...car, id: listing?.id });
-  const sellIn: SellInput = {
-    price: listing?.price ?? v.recommended, estimate: v.estimate, supply: sim.supply, medianDaysListed: sim.medianDaysListed,
-    history: hist ? statsFor(new Map(hist.stats), car) : null, historyDays: hist?.historyDays,
-  };
+  const a = await analyzeCar("id" in parsed.data ? { id: parsed.data.id } : { car: parsed.data.car }, !!dealer.is_demo);
+  if ("error" in a) return NextResponse.json({ error: a.error }, { status: 404 });
+  const { listing, car, v, sellIn, pool } = a;
   return NextResponse.json({
     sellIn,
     listing: listing && {

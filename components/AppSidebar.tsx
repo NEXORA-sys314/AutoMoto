@@ -13,6 +13,7 @@ const P = {
   fold: "M15 6l-6 6 6 6",
   market: "M3 3v18h18M7 15l4-4 3 3 6-7",
   tracked: "M6 3h12v18l-6-4-6 4z",
+  agent: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z",
   biz: "M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6",
   user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8z",
 };
@@ -25,6 +26,7 @@ export const APP_LINKS = [
   { href: "/dealer/inventory", label: "ניהול מלאי והכנה", icon: P.stock },
   { href: "/dealer/leads", label: "ניהול לידים", icon: P.leads },
   { href: "/dealer/business", label: "העסק שלי", icon: P.biz },
+  { href: "/dealer/agent", label: "העוזר האישי", icon: P.agent },
 ];
 
 const MINI_KEY = "automoto:side-mini";
