@@ -10,6 +10,7 @@ import { businessStats, emptySettings, monthlyFixed, overheadPerCar, SYSTEM_DEFA
 import { sellScore } from "./sellability";
 import { parseBuyBox } from "./parseBuyBox";
 import { CAR_STATUS_HE, carProfit, type CarStatus, type DealerCar } from "./dealerTypes";
+import { carAlerts, planBudget } from "./prepPlan";
 import { ils, makeHe } from "./i18n";
 import type { DealerRecord } from "./dealer";
 
@@ -55,7 +56,8 @@ const SYSTEM = `You are the AutoMoto assistant for an Israeli used-car dealer. Y
 What you can do, always through tools:
 - Find deals in the market (search_deals): listings priced under their market value, with estimated net profit, return on spend and a sellability index (0-100, how easy the car is to sell relative to similar cars).
 - Analyse one car (analyze_car): four values (normal, current, improved, quick sale), the highest price to pay for the dealer's target profit, three scenarios, time costs and overhead from the business settings, and sellability.
-- Read the dealer's car files (list_my_cars) and business performance and settings (business_overview).
+- Read the dealer's car files (list_my_cars), including each car's prep budget (estimate vs paid) and alerts: prep delays, budget overruns, long stays in stock with a computed price suggestion. When asked what needs attention, lead with these alerts.
+- Read business performance and settings (business_overview).
 - Propose changes: track a deal, mark a car bought, move a car to another stage, add a prep task, change business settings. These tools do NOT carry anything out: they show the dealer an approval card. After proposing, say what you proposed and that it waits for their approval. Never say it was done.
 - Point to a screen (open_page) when the dealer should continue there. A car found outside the feed (a link, screenshot or description) is added on the add_deal screen; photos, defects and repair costs for a car file are on its inspection screen (open it with open_page inspect and the car_id).
 
@@ -213,7 +215,8 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: Ctx): 
     }
     case "list_my_cars": {
       const st = str(input.status);
-      const list = (await cars(ctx)).filter((c) => !st || (st === "stock" ? !["tracking", "sold"].includes(c.status) : c.status === st));
+      const [biz, all] = await Promise.all([business(ctx), cars(ctx)]);
+      const list = all.filter((c) => !st || (st === "stock" ? !["tracking", "sold"].includes(c.status) : c.status === st));
       return JSON.stringify({
         count: list.length,
         cars: list.slice(0, 25).map((c) => {
@@ -221,7 +224,9 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: Ctx): 
           return {
             car_id: c.id, car: title(c), stage: CAR_STATUS_HE[c.status], status: c.status, listing_id: c.listing_id ?? undefined, plate: c.plate ?? undefined,
             bought_price: c.bought_price ?? undefined, target_price: c.target_price ?? undefined, planned_profit: p.planned ?? undefined, actual_profit: p.actual ?? undefined,
-            open_tasks: c.tasks.filter((t) => !t.done).map((t) => t.label), days_in_stock: c.status !== "tracking" && c.status !== "sold" ? daysSince(c.bought_at) : undefined,
+            open_tasks: c.tasks.filter((t) => !t.done).map((t) => t.label),
+            prep_budget: c.tasks.length ? (({ estimate, spent, overrun, forecast }) => ({ estimate, paid_so_far: spent, over_budget: overrun > 0 ? overrun : 0, expected_total: forecast }))(planBudget(c.tasks)) : undefined,
+            alerts: carAlerts(c, { targetDays: biz.target_days, targetProfit: biz.target_profit }).map((a) => ({ type: a.key, text: a.text, price_suggestion: a.suggestion ? { new_price: a.suggestion.price, drop: a.suggestion.drop, profit_after: a.suggestion.profitAfter, note: "a suggestion to consider, not a rule" } : undefined })), days_in_stock: c.status !== "tracking" && c.status !== "sold" ? daysSince(c.bought_at) : undefined,
             asking_when_tracked: c.source?.price,
             repairs_from_inspection: (c.analysis as { repairs?: { include: boolean; cost: number }[] } | null)?.repairs?.filter((r) => r.include).reduce((t, r) => t + r.cost, 0),
           };
@@ -365,7 +370,21 @@ export async function dealerAgent(history: AgentTurn[], dealer: DealerRecord, to
 export async function fallbackAgent(history: AgentTurn[], ctx: Ctx) {
   const last = [...history].reverse().find((t) => t.role === "user")?.text ?? "";
   const lines: string[] = [];
-  if (/העסק|בעסק|רווח|הכנסות|ביצועים|מלאי|תקורה|הוצאות/.test(last) && !/עסקה|עסקאות|מחפש|חפש|תמצא|מעקב/.test(last)) {
+  if (/תשומת לב|דחוף|התרא|מתעכב|עיכוב|חריג|תקוע|בעיות/.test(last)) {
+    ctx.emit({ t: "status", text: STATUS.list_my_cars });
+    const biz = await business(ctx);
+    const flagged = (await cars(ctx)).map((c) => ({ c, a: carAlerts(c, { targetDays: biz.target_days, targetProfit: biz.target_profit }) })).filter((x) => x.a.length);
+    if (!flagged.length) lines.push("אין כרגע רכבים שדורשים תשומת לב מיוחדת. 👌");
+    else {
+      lines.push(`${flagged.length} רכבים דורשים תשומת לב:`);
+      for (const { c, a } of flagged.slice(0, 6)) {
+        lines.push(`• **${title(c)}**: ${a.map((x) => x.text).join(" ")}`);
+        const sg = a.find((x) => x.suggestion)?.suggestion;
+        if (sg) lines.push(`  הצעה לשקילה: מחיר ${ils(sg.price)} (רווח אחרי ההורדה ${ils(sg.profitAfter)}).`);
+      }
+    }
+    ctx.emit({ t: "link", ...PAGES.inventory });
+  } else if (/העסק|בעסק|רווח|הכנסות|ביצועים|מלאי|תקורה|הוצאות/.test(last) && !/עסקה|עסקאות|מחפש|חפש|תמצא|מעקב/.test(last)) {
     ctx.emit({ t: "status", text: STATUS.business_overview });
     const s = businessStats(await cars(ctx));
     const biz = await business(ctx);

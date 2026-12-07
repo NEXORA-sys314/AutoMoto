@@ -1,6 +1,15 @@
 /** Rows of the dealer's own tables (automoto_dealer_cars / automoto_leads), read and written by the dealer under RLS. */
 
-export interface PrepTask { id: string; key: string; label: string; cost: number; done: boolean }
+/** One line of the car's prep plan. `cost` is the estimate; `actual` is what was really paid, once known. */
+export interface PrepTask {
+  id: string; key: string; label: string; cost: number; done: boolean;
+  /** mech | body | clean | publish (inferred when missing). */
+  group?: string;
+  /** Estimate range, when the estimate came from the repair table. */
+  low?: number; high?: number;
+  actual?: number | null;
+  doneAt?: string | null;
+}
 
 /** One car file from first interest to sale. "tracking" files are deals under consideration, not stock. */
 export type CarStatus = "tracking" | "bought" | "prep" | "ready" | "published" | "sold";
@@ -44,7 +53,10 @@ export interface Lead {
   follow_up_at?: string | null; notes?: string | null; created_at: string;
 }
 
-export const prepCost = (c: Pick<DealerCar, "tasks">) => c.tasks.reduce((s, t) => s + (t.cost || 0), 0);
+/** What a task costs now: the actual amount once entered, otherwise the estimate. */
+export const taskCost = (t: PrepTask) => (t.actual ?? null) !== null ? (t.actual as number) : t.cost || 0;
+/** Prep spend: actual where known, estimate for the rest. */
+export const prepCost = (c: Pick<DealerCar, "tasks">) => c.tasks.reduce((s, t) => s + taskCost(t), 0);
 export const carTitle = (c: Pick<DealerCar, "make" | "model" | "year">, makeHe: (m: string) => string) => `${makeHe(c.make)} ${c.model} ${c.year}`;
 
 /** Planned profit at the target price, or actual profit once sold. */

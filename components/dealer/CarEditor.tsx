@@ -3,7 +3,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
 import { COST_PRESETS } from "@/lib/flip";
-import { CAR_STATUS_HE, carProfit, carTitle, newTaskId, prepCost, type DealerCar, type PrepTask } from "@/lib/dealerTypes";
+import { CAR_STATUS_HE, carProfit, carTitle, newTaskId, prepCost, type CarStatus, type DealerCar, type PrepTask } from "@/lib/dealerTypes";
+import { PREP_GROUPS, buildPlan, carAlerts, daysInStock, groupOf, nextTask, planBudget, profitAtPurchase } from "@/lib/prepPlan";
+import { nearTermRisks, repairsTotal, type CarAnalysis } from "@/lib/repairs";
 import { MAKE_HE, ils, makeHe } from "@/lib/i18n";
 import { X } from "../Icons";
 import { dealerFetch, type Dealer } from "./useDealer";
@@ -56,11 +58,15 @@ function NewCar({ onSaved }: { onSaved: () => void }) {
   );
 }
 
-/** Side panel for one car: prep tasks, money, details, photos, publishing and the sale. */
-export default function CarEditor({ car, dealer, leads, onClose, onSaved, onPatch }: {
-  car: DealerCar | null; dealer: Dealer; leads: number; onClose: () => void; onSaved: () => void; onPatch: (p: Partial<DealerCar>) => void;
+const STAGES: CarStatus[] = ["bought", "prep", "ready", "published", "sold"];
+const SECTIONS = [["plan", "תוכנית הכנה"], ["money", "כסף ורווח"], ["source", "מקור ורכישה"], ["check", "בדיקה וסיכונים"], ["pub", "פרסום ופניות"], ["details", "פרטים ותמונות"]] as const;
+
+/** The car file: one place for the car from purchase to sale — plan, money, source, inspection, publishing and leads. */
+export default function CarEditor({ car, dealer, leads, settings, onClose, onSaved, onPatch }: {
+  car: DealerCar | null; dealer: Dealer; leads: number; settings?: { target_days?: number | null; target_profit?: number | null };
+  onClose: () => void; onSaved: () => void; onPatch: (p: Partial<DealerCar>) => void;
 }) {
-  const [newTask, setNewTask] = useState({ key: "", label: "", cost: "" });
+  const [newTask, setNewTask] = useState({ key: "", label: "", cost: "", group: "" });
   const [selling, setSelling] = useState(false);
   const [soldPrice, setSoldPrice] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -85,8 +91,29 @@ export default function CarEditor({ car, dealer, leads, onClose, onSaved, onPatc
   }
 
   const p = carProfit(car);
-  const setTasks = (tasks: PrepTask[]) => onPatch({ tasks });
   const sold = car.status === "sold";
+  const budget = planBudget(car.tasks);
+  const plan = buildPlan(car.tasks);
+  const next = nextTask(car.tasks);
+  const days = daysInStock(car);
+  const alerts = carAlerts(car, { targetDays: settings?.target_days, targetProfit: settings?.target_profit, leads });
+  const atBuy = profitAtPurchase(car);
+  const analysis = (car.analysis ?? null) as CarAnalysis | null;
+  const repairs = (analysis?.repairs ?? []).filter((r) => r.include);
+  const maint = (analysis?.maintenance ?? []).filter((m) => m.include);
+  const risks = nearTermRisks(car);
+  const a = (car.assumptions ?? null) as { days?: number; financeRate?: number; dailyCost?: number; overhead?: number; sale?: number; finance?: number; holding?: number; afterOverhead?: number; at?: string } | null;
+  const src = car.source ?? null;
+
+  const setTasks = (tasks: PrepTask[], extra: Partial<DealerCar> = {}) => onPatch({ tasks, ...extra });
+  const editTask = (id: string, patch: Partial<PrepTask>) => {
+    const tasks = car.tasks.map((x) => (x.id === id ? { ...x, ...patch } : x));
+    // The first finished task starts the prep stage on its own.
+    const extra: Partial<DealerCar> = patch.done && car.status === "bought" ? { status: "prep" } : {};
+    setTasks(tasks, extra);
+  };
+  const allDone = car.tasks.length > 0 && car.tasks.every((t) => t.done);
+  const go = (id: string) => document.getElementById(`cf-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   async function addPhotos(files: FileList | null) {
     if (!files?.length) return;
@@ -123,21 +150,31 @@ export default function CarEditor({ car, dealer, leads, onClose, onSaved, onPatc
   return (
     <div className="editor" role="dialog" aria-modal="true" aria-label={carTitle(car, makeHe)}>
       <div className="editor__backdrop" onClick={onClose} aria-hidden="true" />
-      <aside className="editor__panel">
+      <aside className="editor__panel cf">
         <header className="editor__head">
           <div>
             <span className={`status-pill status-pill--${car.status}`}>{CAR_STATUS_HE[car.status]}</span>
             <h2>{carTitle(car, makeHe)}</h2>
-            {leads > 0 && <Link href="/dealer/leads" className="textlink">📞 {leads} פניות על הרכב</Link>}
+            <p className="muted small cf__meta">
+              {car.plate ? <span dir="ltr">{car.plate}</span> : "בלי מספר רישוי"}
+              {days !== null && <> · {sold ? `נמכר אחרי ${days} ימים` : `${days} ימים במלאי`}</>}
+              {leads > 0 && <> · <Link href="/dealer/leads" className="textlink">📞 {leads} פניות</Link></>}
+            </p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="סגירה"><X size={20} /></button>
         </header>
 
+        <ol className="cf__stages" aria-label="שלב הרכב">
+          {STAGES.map((s, i) => {
+            const cur = STAGES.indexOf(car.status);
+            return <li key={s} className={i < cur ? "past" : i === cur ? "now" : ""} aria-current={i === cur ? "step" : undefined}>{CAR_STATUS_HE[s]}</li>;
+          })}
+        </ol>
+
         {/* Next step */}
         <div className="editor__actions">
-          <Link href={`/dealer/inspect?car=${car.id}`} className="btn btn--ghost btn--sm">בדיקת רכב ותיקונים</Link>
           {car.status === "bought" && <button className="btn btn--primary btn--sm" onClick={() => onPatch({ status: "prep" })}>התחלת הכנה</button>}
-          {car.status === "prep" && <button className="btn btn--primary btn--sm" onClick={() => onPatch({ status: "ready" })}>✓ הרכב מוכן</button>}
+          {car.status === "prep" && <button className={`btn btn--sm ${allDone ? "btn--primary" : "btn--ghost"}`} onClick={() => onPatch({ status: "ready" })}>✓ הרכב מוכן</button>}
           {car.status === "ready" && <button className="btn btn--ghost btn--sm" onClick={() => onPatch({ status: "prep" })}>חזרה להכנה</button>}
           {car.status === "published" && car.public_id && !dealer.is_demo && <Link href={`/car/${car.public_id}`} target="_blank" className="btn btn--ghost btn--sm">צפייה במודעה</Link>}
           {car.status === "published" && <button className="btn btn--ghost btn--sm" onClick={() => publish("unpublish")} disabled={pub.busy}>הורדת המודעה</button>}
@@ -160,59 +197,192 @@ export default function CarEditor({ car, dealer, leads, onClose, onSaved, onPatc
           </form>
         )}
 
-        {/* Money */}
-        <section className="editor__sec">
-          <h3>כסף</h3>
-          <div className="field-pair">
-            <label className="field"><span>מחיר קנייה (₪)</span><input inputMode="numeric" defaultValue={fmt(car.bought_price)} onBlur={(e) => onPatch({ bought_price: n(e.target.value) })} /></label>
-            <label className="field"><span>{sold ? "נמכר ב־ (₪)" : "מחיר מכירה מתוכנן (₪)"}</span>
-              {sold ? <input inputMode="numeric" defaultValue={fmt(car.sold_price)} onBlur={(e) => onPatch({ sold_price: n(e.target.value) })} />
-                : <input inputMode="numeric" defaultValue={fmt(car.target_price)} onBlur={(e) => onPatch({ target_price: n(e.target.value) })} />}
-            </label>
-          </div>
-          <div className="editor__sum">
-            <span>הכנה: <b className="num">{ils(prepCost(car))}</b></span>
-            {sold ? <span>רווח בפועל: <b className={`num ${p.actual !== null && p.actual < 0 ? "neg" : "pos"}`}>{p.actual !== null ? ils(p.actual) : "—"}</b>{p.planned !== null && <em> · תוכנן {ils(p.planned)}</em>}</span>
-              : <span>רווח צפוי: <b className="num pos">{p.planned !== null ? ils(p.planned) : "—"}</b></span>}
-          </div>
-          {sold && p.actual !== null && p.planned !== null && (
-            <p className="muted small">{p.actual >= p.planned ? "✓ עמדתם ביעד. ככה מתמחרים." : `הרווח יצא ${ils(p.planned - p.actual)} פחות מהתכנון. כדאי לבדוק אם ההכנה עלתה יותר, או שהמחיר ירד במשא ומתן.`}</p>
-          )}
-        </section>
-
-        {/* Prep tasks */}
-        <section className="editor__sec">
-          <h3>מה הרכב צריך</h3>
-          {car.tasks.length === 0 && <p className="muted small">אין משימות. הוסיפו מה צריך לעשות לפני הפרסום.</p>}
-          <ul className="tasks">
-            {car.tasks.map((t) => (
-              <li key={t.id} className={t.done ? "done" : ""}>
-                <label className="check"><input type="checkbox" checked={t.done} onChange={(e) => setTasks(car.tasks.map((x) => (x.id === t.id ? { ...x, done: e.target.checked } : x)))} /> {t.label}</label>
-                <input aria-label={`עלות ${t.label}`} inputMode="numeric" defaultValue={fmt(t.cost)} onBlur={(e) => setTasks(car.tasks.map((x) => (x.id === t.id ? { ...x, cost: n(e.target.value) ?? 0 } : x)))} />
-                <button className="icon-btn" aria-label={`מחיקת ${t.label}`} onClick={() => setTasks(car.tasks.filter((x) => x.id !== t.id))}><X size={16} /></button>
+        {alerts.length > 0 && (
+          <ul className="cf__alerts" aria-label="דורש תשומת לב">
+            {alerts.map((al) => (
+              <li key={al.key} className={`cf__alert cf__alert--${al.level}`}>
+                <span>{al.text}</span>
+                {al.suggestion && (
+                  <span className="cf__sugg">
+                    הצעה לשקילה: להוריד ל־<b className="num">{ils(al.suggestion.price)}</b> (−{al.suggestion.pct}%), רווח צפוי אחרי ההורדה {ils(al.suggestion.profitAfter)}.
+                    <button className="btn btn--ghost btn--sm" onClick={() => onPatch({ target_price: al.suggestion!.price, overrides: { ...(car.overrides ?? {}), price_cut_at: new Date().toISOString().slice(0, 10) } })}>עדכון המחיר</button>
+                  </span>
+                )}
               </li>
             ))}
           </ul>
+        )}
+        {car.status === "prep" && allDone && <p className="cf__ok">✓ כל משימות ההכנה בוצעו. אפשר להעביר ל״מוכן לפרסום״.</p>}
+
+        <nav className="cf__nav" aria-label="חלקי תיק הרכב">
+          {SECTIONS.map(([id, label]) => <button key={id} type="button" onClick={() => go(id)}>{label}</button>)}
+        </nav>
+
+        {/* Prep plan */}
+        <section className="editor__sec" id="cf-plan">
+          <div className="cf__sechead">
+            <h3>תוכנית הכנה</h3>
+            <Link href={`/dealer/inspect?car=${car.id}`} className="textlink small">בדיקת רכב ותיקונים</Link>
+          </div>
+          {car.tasks.length > 0 && (
+            <dl className="cf__budget">
+              <div><dt>תקציב (הערכה)</dt><dd className="num">{ils(budget.estimate)}{budget.low !== budget.high && <small> טווח {ils(budget.low)}–{ils(budget.high)}</small>}</dd></div>
+              <div><dt>שולם בפועל</dt><dd className="num">{budget.spent ? ils(budget.spent) : "—"}</dd></div>
+              <div><dt>צפי כולל</dt><dd className="num">{ils(budget.forecast)}</dd></div>
+              <div className={budget.overrun > 0 ? "is-bad" : budget.overrun < 0 ? "is-good" : ""}><dt>{budget.overrun > 0 ? "חריגה" : "מול ההערכה"}</dt><dd className="num">{budget.spent ? `${budget.overrun > 0 ? "+" : budget.overrun < 0 ? "−" : ""}${ils(Math.abs(budget.overrun))}` : "—"}</dd></div>
+            </dl>
+          )}
+          {car.tasks.length > 0 && <p className="muted small">בוצעו {budget.done} מתוך {budget.total}{next && !sold ? <> · הבא בתור: <b>{next.label}</b></> : null}</p>}
+          {car.tasks.length === 0 && <p className="muted small">אין עדיין תוכנית. אפשר לבנות אותה מבדיקת הרכב (תמונות ותיקונים), או להוסיף משימות כאן.</p>}
+          {plan.map((g) => (
+            <div key={g.key} className="pgroup">
+              <h4>{g.label} <span className="muted">{g.budget.done}/{g.budget.total} · {ils(g.budget.forecast)}</span></h4>
+              <ul className="ptasks">
+                {g.tasks.map((t) => {
+                  const over = (t.actual ?? null) !== null && (t.actual as number) > (t.cost || 0);
+                  return (
+                    <li key={t.id} className={`${t.done ? "done" : ""} ${next?.id === t.id && !sold ? "next" : ""}`}>
+                      <label className="check"><input type="checkbox" checked={t.done} onChange={(e) => editTask(t.id, { done: e.target.checked, doneAt: e.target.checked ? new Date().toISOString().slice(0, 10) : null })} /> <span>{t.label}</span></label>
+                      <label className="ptasks__amt"><small>הערכה{t.low !== undefined && t.high !== undefined ? ` ${fmt(t.low)}–${fmt(t.high)}` : ""}</small>
+                        <input aria-label={`הערכת עלות ${t.label}`} inputMode="numeric" defaultValue={fmt(t.cost)} onBlur={(e) => editTask(t.id, { cost: n(e.target.value) ?? 0 })} />
+                      </label>
+                      <label className={`ptasks__amt ${over ? "over" : ""}`}><small>בפועל</small>
+                        <input aria-label={`עלות בפועל ${t.label}`} inputMode="numeric" placeholder="—" defaultValue={fmt(t.actual)} onBlur={(e) => editTask(t.id, { actual: n(e.target.value) })} />
+                      </label>
+                      <button className="icon-btn" aria-label={`מחיקת ${t.label}`} onClick={() => setTasks(car.tasks.filter((x) => x.id !== t.id))}><X size={16} /></button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
           <form className="tasks__add" onSubmit={(e) => {
             e.preventDefault();
             const preset = COST_PRESETS.find((c) => c.key === newTask.key);
             const label = preset?.label ?? newTask.label.trim();
             if (!label) return;
-            setTasks([...car.tasks, { id: newTaskId(), key: preset?.key ?? "custom", label, cost: n(newTask.cost) ?? preset?.amount ?? 0, done: false }]);
-            setNewTask({ key: "", label: "", cost: "" });
+            const t: PrepTask = { id: newTaskId(), key: preset?.key ?? "custom", label, cost: n(newTask.cost) ?? preset?.amount ?? 0, done: false };
+            setTasks([...car.tasks, { ...t, group: newTask.group || groupOf(t) }]);
+            setNewTask({ key: "", label: "", cost: "", group: "" });
           }}>
-            <select aria-label="סוג משימה" value={newTask.key} onChange={(e) => { const pr = COST_PRESETS.find((c) => c.key === e.target.value); setNewTask({ key: e.target.value, label: "", cost: pr ? fmt(pr.amount) : "" }); }}>
+            <select aria-label="סוג משימה" value={newTask.key} onChange={(e) => { const pr = COST_PRESETS.find((c) => c.key === e.target.value); setNewTask({ ...newTask, key: e.target.value, label: "", cost: pr ? fmt(pr.amount) : "" }); }}>
               <option value="">משימה אחרת…</option>
               {COST_PRESETS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
             </select>
             {!newTask.key && <input aria-label="שם המשימה" placeholder="למשל: מגני רפש" value={newTask.label} onChange={(e) => setNewTask({ ...newTask, label: e.target.value })} />}
-            <input aria-label="עלות" placeholder="₪" inputMode="numeric" value={newTask.cost} onChange={(e) => setNewTask({ ...newTask, cost: fmt(n(e.target.value)) })} />
+            {!newTask.key && (
+              <select aria-label="קבוצה" value={newTask.group} onChange={(e) => setNewTask({ ...newTask, group: e.target.value })}>
+                <option value="">קבוצה אוטומטית</option>
+                {PREP_GROUPS.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
+              </select>
+            )}
+            <input aria-label="עלות משוערת" placeholder="₪" inputMode="numeric" value={newTask.cost} onChange={(e) => setNewTask({ ...newTask, cost: fmt(n(e.target.value)) })} />
             <button className="btn btn--ghost btn--sm">הוספה</button>
           </form>
+          <p className="muted small">הסדר המומלץ: מכונאות ובטיחות, פחחות וצבע, ניקיון, ואז פרסום. ההערכות הן טווחי מחיר כלליים ולא אבחון: המחיר הסופי נקבע במוסך. כשמזינים עלות בפועל, הרווח הצפוי מתעדכן לפיה.</p>
+        </section>
+
+        {/* Money */}
+        <section className="editor__sec" id="cf-money">
+          <h3>כסף ורווח</h3>
+          <div className="field-pair">
+            <label className="field"><span>מחיר קנייה (₪)</span><input inputMode="numeric" defaultValue={fmt(car.bought_price)} onBlur={(e) => onPatch({ bought_price: n(e.target.value) })} /></label>
+            <label className="field"><span>{sold ? "נמכר ב־ (₪)" : "מחיר מכירה מתוכנן (₪)"}</span>
+              {sold ? <input inputMode="numeric" defaultValue={fmt(car.sold_price)} onBlur={(e) => onPatch({ sold_price: n(e.target.value) })} />
+                : <input key={car.target_price ?? 0} inputMode="numeric" defaultValue={fmt(car.target_price)} onBlur={(e) => onPatch({ target_price: n(e.target.value) })} />}
+            </label>
+          </div>
+          <dl className="cf__money">
+            <div><dt>קנייה</dt><dd className="num">{car.bought_price ? ils(car.bought_price) : "—"}</dd></div>
+            <div><dt>הכנה {budget.spent ? "(בפועל + שנותר)" : "(הערכה)"}</dt><dd className="num">{ils(prepCost(car))}</dd></div>
+            <div><dt>{sold ? "רווח בפועל" : "רווח צפוי עכשיו"}</dt><dd className={`num ${(sold ? p.actual : p.planned) !== null && (sold ? p.actual! : p.planned!) < 0 ? "neg" : "pos"}`}>{(sold ? p.actual : p.planned) !== null ? ils((sold ? p.actual : p.planned)!) : "—"}</dd></div>
+            {atBuy !== null && <div><dt>תוכנן בזמן הקנייה</dt><dd className="num">{ils(atBuy)}</dd></div>}
+          </dl>
+          {!sold && atBuy !== null && p.planned !== null && Math.abs(p.planned - atBuy) >= 500 && (
+            <p className="muted small">{p.planned < atBuy ? `הרווח הצפוי ירד ב־${ils(atBuy - p.planned)} מאז הקנייה (הכנה יקרה מהצפוי או מחיר מכירה נמוך יותר).` : `הרווח הצפוי עלה ב־${ils(p.planned - atBuy)} מאז הקנייה.`}</p>
+          )}
+          {sold && p.actual !== null && p.planned !== null && (
+            <p className="muted small">{p.actual >= p.planned ? "✓ עמדתם ביעד. ככה מתמחרים." : `הרווח יצא ${ils(p.planned - p.actual)} פחות מהתכנון. כדאי לבדוק אם ההכנה עלתה יותר, או שהמחיר ירד במשא ומתן.`}</p>
+          )}
+          <p className="muted small">רווח = מכירה פחות קנייה והכנה, לפני הוצאות קבועות ומס.</p>
+        </section>
+
+        {/* Source and purchase */}
+        <section className="editor__sec" id="cf-source">
+          <h3>מקור ורכישה</h3>
+          {src ? (
+            <div className="cf__src">
+              {src.imageUrl && <img src={src.imageUrl} alt="" width={96} height={72} loading="lazy" decoding="async" />}
+              <div>
+                <b>{src.title ?? carTitle(car, makeHe)}</b>
+                <p className="muted small">
+                  מחיר מבוקש {src.price ? ils(src.price) : "—"}{src.estimate ? ` · שווי מוערך ${ils(src.estimate)}` : ""}
+                  {src.previousPrice ? ` · לפני כן ${ils(src.previousPrice)}` : ""}{src.trackedAt ? ` · נשמר ${new Date(src.trackedAt).toLocaleDateString("he-IL")}` : ""}
+                </p>
+                {src.sample ? <p className="demo-note">מודעת דוגמה (חשבון הדמיה), בלי עמוד ציבורי.</p>
+                  : src.url ? <a className="textlink small" href={src.url} target={src.url.startsWith("/") ? undefined : "_blank"} rel="noreferrer">המודעה המקורית</a> : null}
+              </div>
+            </div>
+          ) : car.listing_id ? <Link href={`/car/${car.listing_id}`} className="textlink small">המודעה המקורית שממנה קניתם</Link>
+            : <p className="muted small">הרכב נוסף ידנית, בלי מודעת מקור.</p>}
+          <dl className="cf__kv">
+            <div><dt>תאריך קנייה</dt><dd>{car.bought_at ? new Date(car.bought_at).toLocaleDateString("he-IL") : "—"}</dd></div>
+            <div><dt>מחיר קנייה</dt><dd className="num">{car.bought_price ? ils(car.bought_price) : "—"}</dd></div>
+            {a?.sale !== undefined && <div><dt>מחיר מכירה שתוכנן</dt><dd className="num">{ils(a.sale)}</dd></div>}
+            {a?.days !== undefined && <div><dt>ימים עד מכירה (הנחה)</dt><dd className="num">{a.days}</dd></div>}
+            {a?.finance !== undefined && a.finance > 0 && <div><dt>עלות מימון צפויה</dt><dd className="num">{ils(a.finance)}</dd></div>}
+            {a?.holding !== undefined && a.holding > 0 && <div><dt>עלות החזקה צפויה</dt><dd className="num">{ils(a.holding)}</dd></div>}
+          </dl>
+          {a && <p className="muted small">ההנחות נשמרו ברגע הקנייה מהמחשבון, כדי להשוות בסוף מה תוכנן מול מה שקרה.</p>}
+        </section>
+
+        {/* Inspection, risks, maintenance */}
+        <section className="editor__sec" id="cf-check">
+          <div className="cf__sechead">
+            <h3>בדיקה וסיכונים</h3>
+            <Link href={`/dealer/inspect?car=${car.id}`} className="textlink small">{analysis?.inspection || repairs.length ? "לבדיקה המלאה" : "התחלת בדיקה"}</Link>
+          </div>
+          {analysis?.inspection?.ai?.summary && <p className="small">{analysis.inspection.ai.summary}</p>}
+          {repairs.length > 0 ? (
+            <p className="small">בבדיקה נמצאו <b>{repairs.length}</b> תיקונים שנכנסו לתוכנית, בהערכה של <b className="num">{ils(repairsTotal(repairs))}</b>.{repairs.some((r) => r.needsPro) ? " חלקם דורשים בדיקת מוסך לפני שמחליטים." : ""}</p>
+          ) : <p className="muted small">עוד לא נשמרה בדיקה לרכב הזה. בבדיקה מצלמים, מסמנים ליקויים ומקבלים טווח עלות לכל תיקון.</p>}
+          {maint.length > 0 && <p className="small">תחזוקה צפויה שנכנסה לתוכנית: {maint.map((m) => m.label).join(" · ")}</p>}
+          {risks.length > 0 && (
+            <>
+              <h4 className="cf__h4">סיכונים כלליים לגיל ולקילומטראז׳</h4>
+              <ul className="cf__risks">{risks.map((r) => <li key={r.label}><b>{r.label}</b> <span className="muted">— {r.why}. מומלץ: {r.check}.</span></li>)}</ul>
+              <p className="muted small">אלה סיכונים כלליים, לא ממצא על הרכב הזה. אין לנו היסטוריית טיפולים שלו אלא אם הוזנה.</p>
+            </>
+          )}
+        </section>
+
+        {/* Publishing and leads */}
+        <section className="editor__sec" id="cf-pub">
+          <h3>פרסום ופניות</h3>
+          <p className="small">
+            {car.status === "published" ? "המודעה פעילה" : sold ? "הרכב נמכר" : "עוד לא פורסם"}
+            {car.target_price ? ` · מחיר מבוקש ${ils(car.target_price)}` : ""}
+            {" · "}{leads > 0 ? <Link href="/dealer/leads" className="textlink">{leads} פניות על הרכב</Link> : "אין פניות עדיין"}
+          </p>
+          {(car.status === "ready" || car.status === "prep") && (
+            <div className="editor__pub">
+              {dealer.is_demo && <p className="demo-note">בחשבון הדמיה הפרסום מדומה: הרכב יעבור ל"מפורסם", אבל לא יופיע לקונים באתר.</p>}
+              {missing.length > 0 ? (
+                <p className="muted small">כדי לפרסם חסר: {missing.join(" · ")}</p>
+              ) : (
+                <>
+                  <p className="muted small">המודעה תופיע באתר עם תג "סוחר מאומת", הטלפון של העסק וטופס השארת פרטים. לפני הפרסום נבדוק את מספר הרישוי מול משרד התחבורה.</p>
+                  <button className="btn btn--primary btn--block" onClick={() => publish("publish")} disabled={pub.busy}>{pub.busy ? "מפרסם…" : `פרסום ב־${ils(car.target_price ?? 0)}`}</button>
+                </>
+              )}
+              {pub.err && <p className="form-msg form-msg--err" role="alert">{pub.err}</p>}
+            </div>
+          )}
+          {pub.preview && <p className="demo-note">✓ פורסם בהדמיה. בחשבון אמיתי הרכב היה עולה עכשיו לאתר.</p>}
         </section>
 
         {/* Details and photos */}
-        <section className="editor__sec">
+        <section className="editor__sec" id="cf-details">
           <h3>פרטים ותמונות</h3>
           <div className="field-pair">
             <label className="field"><span>מספר רישוי</span><input dir="ltr" autoComplete="off" spellCheck={false} defaultValue={car.plate ?? ""} onBlur={(e) => onPatch({ plate: e.target.value.trim() || null })} /></label>
@@ -238,24 +408,6 @@ export default function CarEditor({ car, dealer, leads, onClose, onSaved, onPatc
           <label className="field"><span>הערות פנימיות</span><textarea rows={2} defaultValue={car.notes ?? ""} onBlur={(e) => onPatch({ notes: e.target.value.trim() || null })} /></label>
         </section>
 
-        {/* Publish (step 5) */}
-        {(car.status === "ready" || car.status === "prep") && (
-          <section className="editor__sec editor__pub">
-            <h3>פרסום באתר</h3>
-            {dealer.is_demo && <p className="demo-note">בחשבון הדמיה הפרסום מדומה: הרכב יעבור ל"מפורסם", אבל לא יופיע לקונים באתר.</p>}
-            {missing.length > 0 ? (
-              <p className="muted small">כדי לפרסם חסר: {missing.join(" · ")}</p>
-            ) : (
-              <>
-                <p className="muted small">המודעה תופיע באתר עם תג "סוחר מאומת", הטלפון של העסק וטופס השארת פרטים. לפני הפרסום נבדוק את מספר הרישוי מול משרד התחבורה.</p>
-                <button className="btn btn--primary btn--block" onClick={() => publish("publish")} disabled={pub.busy}>{pub.busy ? "מפרסם…" : `פרסום ב־${ils(car.target_price ?? 0)}`}</button>
-              </>
-            )}
-            {pub.err && <p className="form-msg form-msg--err" role="alert">{pub.err}</p>}
-          </section>
-        )}
-        {pub.preview && <p className="demo-note">✓ פורסם בהדמיה. בחשבון אמיתי הרכב היה עולה עכשיו לאתר.</p>}
-
         <footer className="editor__foot">
           <button className="textlink textlink--danger" onClick={async () => {
             if (!confirm("למחוק את הרכב מהמלאי?")) return;
@@ -263,7 +415,6 @@ export default function CarEditor({ car, dealer, leads, onClose, onSaved, onPatc
             await supabase()!.from("automoto_dealer_cars").delete().eq("id", car.id);
             onSaved();
           }}>מחיקת הרכב</button>
-          {car.listing_id && <Link href={`/car/${car.listing_id}`} className="textlink">המודעה המקורית שממנה קניתם</Link>}
         </footer>
       </aside>
     </div>

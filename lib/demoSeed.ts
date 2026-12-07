@@ -26,9 +26,9 @@ const PHOTOS: Record<string, string[]> = {
     `${W}a/a0/2018_Renault_Clio_GT_Line_TCE_900cc_Rear.jpg/500px-2018_Renault_Clio_GT_Line_TCE_900cc_Rear.jpg`],
 };
 
-const t = (key: string, done = false, cost?: number): PrepTask => {
+const t = (key: string, done = false, cost?: number, actual?: number): PrepTask => {
   const p = COST_PRESETS.find((c) => c.key === key)!;
-  return { id: newTaskId(), key, label: p.label, cost: cost ?? p.amount, done };
+  return { id: newTaskId(), key, label: p.label, cost: cost ?? p.amount, done, ...(actual !== undefined ? { actual } : {}) };
 };
 const custom = (label: string, cost: number, done = false): PrepTask => ({ id: newTaskId(), key: "custom", label, cost, done });
 const day = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
@@ -36,30 +36,35 @@ const hoursAgo = (h: number) => new Date(Date.now() - h * 3600e3).toISOString();
 const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(10, 0, 0, 0); return d.toISOString(); };
 
 export function demoCars(): Partial<DealerCar>[] {
+  // Planned profit as it was at purchase: target price less purchase and the prep estimate.
+  return demoRows().map((c) => ({ ...c, planned_profit: (c.target_price ?? 0) - (c.bought_price ?? 0) - (c.tasks ?? []).reduce((s, t) => s + t.cost, 0) }));
+}
+
+function demoRows(): Partial<DealerCar>[] {
   return [
     { make: "Mazda", model: "3", year: 2016, km: 142000, hand: 2, plate: "12-345-67", color: "לבן", gearbox: "automatic", city: "חיפה", photos: PHOTOS.mazda3,
       bought_price: 38000, target_price: 47900, planned_profit: 5000, bought_at: day(3), status: "prep",
-      tasks: [t("paint", false, 1800), t("test"), t("wash"), t("polish", true), custom("מגני רפש", 120)] },
+      tasks: [t("paint", false, 1800), t("test"), t("wash"), t("polish", true, undefined, 480), custom("מגני רפש", 120)] },
     { make: "Kia", model: "Picanto", year: 2015, km: 98000, hand: 2, plate: "456-78-901", color: "אדום", gearbox: "automatic", city: "קריות", photos: PHOTOS.picanto,
       bought_price: 24000, target_price: 31900, planned_profit: 4000, bought_at: day(5), status: "prep",
       tasks: [t("service"), t("brakes"), t("wash"), t("transfer", true)] },
     { make: "Hyundai", model: "i20", year: 2017, km: 87000, hand: 1, plate: "34-567-81", color: "כסוף", gearbox: "automatic", city: "עכו", photos: PHOTOS.i20,
-      bought_price: 33000, target_price: 41900, planned_profit: 5000, bought_at: day(8), status: "prep",
-      tasks: [t("test", true), t("tires", false, 1600), t("battery"), t("polish")] },
+      bought_price: 33000, target_price: 41900, planned_profit: 5000, bought_at: day(10), status: "prep",
+      tasks: [t("test", true, undefined, 1450), t("tires", false, 1600), t("battery"), t("polish")] },
     { make: "Skoda", model: "Octavia", year: 2016, km: 156000, hand: 2, plate: "78-912-34", color: "כסוף", gearbox: "automatic", city: "חיפה", photos: PHOTOS.octavia,
       bought_price: 41000, target_price: 52900, planned_profit: 6000, bought_at: day(12), status: "ready",
       tasks: [t("test", true), t("wash", true), t("service", true), t("transfer", true)] },
     { make: "Kia", model: "Sportage", year: 2016, km: 134000, hand: 3, plate: "61-224-35", color: "שחור", gearbox: "automatic", city: "נהריה", photos: PHOTOS.sportage,
-      bought_price: 52000, target_price: 64900, planned_profit: 7000, bought_at: day(15), status: "published",
+      bought_price: 52000, target_price: 64900, planned_profit: 7000, bought_at: day(38), status: "published",
       description: "קיה ספורטז׳ 2016, אוטומט, שמורה, טסט לשנה, טיפולים במוסך מורשה.",
-      tasks: [t("test", true), t("polish", true), t("brakes", true), t("ads", true)] },
+      tasks: [t("test", true, undefined, 600), t("polish", true, undefined, 450), t("brakes", true, undefined, 950), t("ads", true, undefined, 200)] },
     { make: "Peugeot", model: "208", year: 2020, km: 52000, hand: 1, plate: "209-45-701", color: "לבן", gearbox: "automatic", city: "קריות", photos: PHOTOS.p208,
       bought_price: 49000, target_price: 58900, planned_profit: 6000, bought_at: day(18), status: "published",
       description: "פיג׳ו 208 2020, יד ראשונה, 52 אלף ק״מ, מצב מצוין.",
       tasks: [t("wash", true), t("polish", true), t("ads", true)] },
     { make: "Nissan", model: "Qashqai", year: 2018, km: 112000, hand: 2, plate: "88-731-52", color: "אפור", gearbox: "automatic", city: "חיפה", photos: PHOTOS.qashqai,
       bought_price: 58000, target_price: 69900, planned_profit: 7000, bought_at: day(30), status: "sold", sold_price: 68500, sold_at: day(4),
-      tasks: [t("paint", true, 1400), t("test", true), t("service", true), t("transfer", true)] },
+      tasks: [t("paint", true, 1400, 1900), t("test", true, undefined, 600), t("service", true, undefined, 900), t("transfer", true, undefined, 300)] },
     { make: "Renault", model: "Clio", year: 2020, km: 61000, hand: 1, plate: "301-77-416", color: "כחול", gearbox: "manual", city: "עכו", photos: PHOTOS.clio,
       bought_price: 36000, target_price: 44900, planned_profit: 5000, bought_at: day(26), status: "sold", sold_price: 44000, sold_at: day(1),
       tasks: [t("wash", true), t("test", true), t("ads", true)] },

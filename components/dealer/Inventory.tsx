@@ -4,10 +4,13 @@ import { supabase } from "@/lib/supabaseBrowser";
 import { CAR_STATUS_HE, STOCK_STATUSES, carProfit, carTitle, prepCost, type CarStatus, type DealerCar, type PrepTask } from "@/lib/dealerTypes";
 import { demoCars, seedDemo } from "@/lib/demoSeed";
 import { ils, kmFmt, makeHe } from "@/lib/i18n";
+import { carAlerts, daysInStock, groupOf, PREP_GROUPS, type CarAlert } from "@/lib/prepPlan";
 import CarEditor from "./CarEditor";
+import { loadBusiness } from "./businessClient";
 import type { Dealer } from "./useDealer";
 
 const COLS: CarStatus[] = STOCK_STATUSES;
+const FLAG_HE: Record<string, string> = { overrun: "חריגה בתקציב", prep_delay: "הכנה מתעכבת", ready_idle: "מוכן ולא פורסם", long_stock: "זמן ארוך במלאי", no_leads: "בלי פניות", loss: "צפוי הפסד", profit_low: "רווח נמוך" };
 
 
 /** Step 4: cars the dealer bought, what each still needs, a plan for tomorrow, and the real profit at the end. */
@@ -18,17 +21,21 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
   const [view, setView] = useState<"board" | "plan">("board");
   const [open, setOpen] = useState<DealerCar | "new" | null>(null);
   const [err, setErr] = useState("");
+  const [biz, setBiz] = useState<{ target_days?: number | null; target_profit?: number | null }>({});
+  const [onlyAlerts, setOnlyAlerts] = useState(false);
 
   const load = useCallback(async () => {
     if (!sb) return;
     if (dealer.is_demo) await seedDemo(sb);
     const { data, error } = await sb.from("automoto_dealer_cars").select("*").neq("status", "tracking").order("created_at", { ascending: false });
     if (error) { setErr("הטעינה נכשלה"); return; }
-    setCars((data ?? []) as DealerCar[]);
+    // Lead counts first, so no car shows a "no leads" flag before they arrive.
     const { data: leads } = await sb.from("automoto_leads").select("car_id").not("car_id", "is", null);
     const counts: Record<string, number> = {};
     for (const l of leads ?? []) counts[l.car_id as string] = (counts[l.car_id as string] ?? 0) + 1;
     setLeadCounts(counts);
+    setCars((data ?? []) as DealerCar[]);
+    loadBusiness(sb).then(({ settings }) => setBiz({ target_days: settings.target_days, target_profit: settings.target_profit })).catch(() => {});
   }, [sb, dealer.is_demo]);
   useEffect(() => { load(); }, [load]);
   // Open a car straight from a link (?car=id), e.g. right after "I bought it" in the calculator.
@@ -66,6 +73,13 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
     };
   }, [cars]);
 
+  const alerts = useMemo(() => {
+    const m: Record<string, CarAlert[]> = {};
+    for (const c of cars ?? []) { const a = carAlerts(c, { ...biz, leads: leadCounts[c.id] ?? 0 }); if (a.length) m[c.id] = a; }
+    return m;
+  }, [cars, biz, leadCounts]);
+  const alertCount = Object.keys(alerts).length;
+
   // Tomorrow's plan: open tasks grouped by kind, so all tests (or all washes) are done in one run.
   const plan = useMemo(() => {
     const groups = new Map<string, { label: string; items: { car: DealerCar; task: PrepTask }[] }>();
@@ -79,7 +93,8 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
         groups.set(k, g);
       }
     }
-    return [...groups.values()].sort((a, b) => b.items.length - a.items.length);
+    const rank = (g: { items: { task: PrepTask }[] }) => PREP_GROUPS.findIndex((x) => x.key === groupOf(g.items[0].task));
+    return [...groups.values()].sort((a, b) => rank(a) - rank(b) || b.items.length - a.items.length);
   }, [cars]);
   const toPublish = (cars ?? []).filter((c) => c.status === "ready");
 
@@ -116,6 +131,13 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
         <div className="is-green"><span>רווח בפועל החודש ({stats.soldMonth} נמכרו)</span><b className="num">{ils(stats.earned)}</b></div>
       </div>
 
+      {alertCount > 0 && view === "board" && (
+        <div className="inv-alerts" role="status">
+          <span>⚠ {alertCount} {alertCount === 1 ? "רכב דורש" : "רכבים דורשים"} תשומת לב: עיכוב בהכנה, חריגה מתקציב או זמן ארוך במלאי.</span>
+          <button className="btn btn--ghost btn--sm" aria-pressed={onlyAlerts} onClick={() => setOnlyAlerts(!onlyAlerts)}>{onlyAlerts ? "הצגת כל הרכבים" : "רק אותם"}</button>
+        </div>
+      )}
+
       {cars.length === 0 && (
         <div className="inv-empty">
           <h2>עוד אין רכבים במלאי</h2>
@@ -130,7 +152,7 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
       {cars.length > 0 && view === "board" && (
         <div className="inv-board">
           {COLS.map((st) => {
-            const col = cars.filter((c) => c.status === st);
+            const col = cars.filter((c) => c.status === st && (!onlyAlerts || alerts[c.id]));
             return (
               <section key={st} className={`inv-col inv-col--${st}`}>
                 <h2>{CAR_STATUS_HE[st]} <span>{col.length}</span></h2>
@@ -138,11 +160,18 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
                 {col.map((c) => {
                   const done = c.tasks.filter((t) => t.done).length;
                   const p = carProfit(c);
+                  const days = daysInStock(c);
+                  const al = alerts[c.id] ?? [];
                   return (
                     <button key={c.id} className="inv-card" onClick={() => setOpen(c)}>
                       {c.photos[0] && <img src={c.photos[0]} alt="" loading="lazy" decoding="async" width={320} height={180} />}
                       <strong>{carTitle(c, makeHe)}</strong>
-                      <span className="muted">{c.plate ? <span dir="ltr">{c.plate}</span> : "בלי מספר רישוי"}{c.km ? ` · ${kmFmt(c.km)}` : ""}</span>
+                      <span className="muted">{c.plate ? <span dir="ltr">{c.plate}</span> : "בלי מספר רישוי"}{c.km ? ` · ${kmFmt(c.km)}` : ""}{days !== null && st !== "sold" ? ` · ${days} ימים` : ""}</span>
+                      {al.length > 0 && (
+                        <span className="inv-card__flags">
+                          {al.slice(0, 2).map((a) => <em key={a.key} className={`flag flag--${a.level}`}>{FLAG_HE[a.key] ?? a.text}</em>)}
+                        </span>
+                      )}
                       {c.tasks.length > 0 && st !== "sold" && (
                         <span className="inv-card__progress" aria-label={`${done} מתוך ${c.tasks.length} משימות`}>
                           <i style={{ width: `${(done / c.tasks.length) * 100}%` }} /><em>{done}/{c.tasks.length} משימות</em>
@@ -203,6 +232,7 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
           car={open === "new" ? null : open}
           dealer={dealer}
           leads={open === "new" ? 0 : leadCounts[open.id] ?? 0}
+          settings={biz}
           onClose={() => setOpen(null)}
           onSaved={() => { setOpen(null); load(); }}
           onPatch={(p) => { if (open !== "new") { patch(open.id, p); setOpen({ ...open, ...p }); } }}

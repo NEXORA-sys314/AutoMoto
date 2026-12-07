@@ -156,10 +156,17 @@ export interface CarAnalysis { inspection?: Inspection; repairs?: RepairItem[]; 
 /** Calculator rows a repair already covers (so the same work is never counted twice). */
 export const REPAIR_COVERS: Record<string, string> = { scratch: "paint", dent: "paint", bumper: "paint", rust: "paint", tires: "tires", brakes: "brakes", battery: "battery", service_due: "service", test_due: "test", interior_dirty: "polish" };
 
+/** Prep-plan group for a defect area. */
+export function areaGroup(area?: string): "mech" | "body" | "clean" {
+  if (area === "מרכב" || area === "זגגות") return "body";
+  if (area === "פנים") return "clean";
+  return "mech";
+}
+
 /** Repairs and included maintenance as prep tasks on the car file (key "repair:<id>"), replacing earlier ones. */
 export function repairTasks(items: RepairItem[], maint: ForecastItem[] = []) {
   return [
-    ...items.filter((i) => i.include).map((i) => ({ key: `repair:${i.id}`, label: i.repair === i.defect ? i.defect : `${i.repair} (${i.defect})`, cost: Math.max(0, i.cost) })),
-    ...maint.filter((m) => m.include).map((m) => ({ key: `repair:m-${m.key}`, label: `${m.label} (תחזוקה צפויה)`, cost: Math.round((m.low + m.high) / 2) })),
+    ...items.filter((i) => i.include).map((i) => ({ key: `repair:${i.id}`, label: i.repair === i.defect ? i.defect : `${i.repair} (${i.defect})`, cost: Math.max(0, i.cost), group: areaGroup(i.area), low: i.low, high: i.high })),
+    ...maint.filter((m) => m.include).map((m) => ({ key: `repair:m-${m.key}`, label: `${m.label} (תחזוקה צפויה)`, cost: Math.round((m.low + m.high) / 2), group: "mech", low: m.low, high: m.high })),
   ];
 }

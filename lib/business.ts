@@ -67,7 +67,7 @@ export function businessStats(cars: DealerCar[], now = new Date()): BusinessStat
     profitMonth: soldMonth.map((c) => carProfit(c).actual ?? 0).reduce((s, p) => s + p, 0),
     avgProfit: avg(profits),
     avgDays: avg(sold.map((c) => daysBetween(c.bought_at, c.sold_at)).filter((d): d is number => d !== null)),
-    capital: stock.reduce((s, c) => s + (c.bought_price ?? 0) + c.tasks.reduce((t, k) => t + (k.cost || 0), 0), 0),
+    capital: stock.reduce((s, c) => s + (c.bought_price ?? 0) + c.tasks.reduce((t, k) => t + ((k.actual ?? null) !== null ? (k.actual as number) : k.cost || 0), 0), 0),
     stock: stock.length,
     planned: both.reduce((s, p) => s + p.planned!, 0), actualVsPlanned: both.reduce((s, p) => s + p.actual!, 0), compared: both.length,
   };

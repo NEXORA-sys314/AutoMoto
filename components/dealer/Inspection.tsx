@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
 import { logAction } from "@/lib/actions";
-import { CAR_STATUS_HE, carTitle, newTaskId, type DealerCar, type PrepTask } from "@/lib/dealerTypes";
+import { CAR_STATUS_HE, carTitle, newTaskId, taskCost, type DealerCar, type PrepTask } from "@/lib/dealerTypes";
 import {
   CONF_HE, DEFECTS, ESTIMATE_SOURCE, PHOTO_SLOTS, PRIORITY_HE, REPAIR_COVERS, costFactor, customRepair, expectedMaintenance, nearTermRisks, repairFor, repairTasks, repairsRange, repairsTotal,
   type CarAnalysis, type ForecastItem, type InspectionFinding, type Inspection as Insp, type PhotoSlot, type RepairItem,
@@ -112,7 +112,7 @@ export default function Inspection({ dealer, carId }: { dealer: Dealer; carId?: 
     const old = car.tasks.filter((t) => t.key.startsWith("repair:"));
     const tasks: PrepTask[] = [
       ...car.tasks.filter((t) => !t.key.startsWith("repair:")),
-      ...repairTasks(repairs, maint).map((t) => ({ id: old.find((o) => o.key === t.key)?.id ?? newTaskId(), ...t, done: old.find((o) => o.key === t.key)?.done ?? false })),
+      ...repairTasks(repairs, maint).map((t) => { const o = old.find((x) => x.key === t.key); return { id: o?.id ?? newTaskId(), ...t, done: o?.done ?? false, actual: o?.actual ?? null }; }),
     ];
     const { error } = await sb.from("automoto_dealer_cars").update({ analysis, tasks, updated_at: new Date().toISOString() }).eq("id", car.id);
     setBusy("");
@@ -133,7 +133,7 @@ export default function Inspection({ dealer, carId }: { dealer: Dealer; carId?: 
   const base = sale && buy ? { sale, buy, days, financeRate: biz?.finance_rate ?? SYSTEM_DEFAULTS.finance_rate, dailyCost: biz?.daily_cost ?? 0, overhead: biz ? overheadPerCar(biz) ?? 0 : 0, targetProfit: biz?.target_profit ?? SYSTEM_DEFAULTS.target_profit } : null;
   // Prep beyond the repairs: the car file's own tasks, or until there are any, the basic items every car
   // needs (test, polish, wash, transfer, ads), minus what a repair already covers.
-  const ownPrep = car.tasks.filter((t) => !t.key.startsWith("repair:")).reduce((s, t) => s + (t.cost || 0), 0);
+  const ownPrep = car.tasks.filter((t) => !t.key.startsWith("repair:")).reduce((s, t) => s + taskCost(t), 0);
   const covered = new Set(repairs.filter((r) => r.include).map((r) => REPAIR_COVERS[r.key]));
   const basicPrep = ["test", "polish", "wash", "transfer", "ads"].filter((k) => !covered.has(k)).reduce((s, k) => s + (COST_PRESETS.find((c) => c.key === k)?.amount ?? 0), 0);
   const otherPrep = ownPrep || basicPrep;
