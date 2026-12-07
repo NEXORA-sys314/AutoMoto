@@ -86,16 +86,23 @@ function demoRows(): Partial<DealerCar>[] {
 /** Leads for the seeded cars (`ids` in the order of demoCars()). */
 function demoLeads(ids: string[]) {
   const [mazda, picanto, i20, octavia, sportage, p208, qashqai] = ids;
+  const ev = (h: number, kind: string, text: string) => ({ at: hoursAgo(h), kind, text, by: kind === "in" ? "system" : "dealer" });
   return [
-    { name: "אבי כהן", phone: "0521234567", message: "הספורטז׳ עדיין זמינה? אפשר לבוא לראות מחר בערב?", source: "site", status: "new", car_id: sportage, created_at: hoursAgo(1) },
-    { name: "שירן גבאי", phone: "0547654321", message: "מה המחיר הסופי על ה־208? יש אפשרות למימון?", source: "whatsapp", status: "new", car_id: p208, created_at: hoursAgo(3) },
-    { name: "מירב לוי", phone: "0549876543", message: "יש טסט לאוקטביה? כמה ק״מ בדיוק?", source: "whatsapp", status: "contacted", car_id: octavia, follow_up_at: new Date().toISOString(), created_at: hoursAgo(26) },
-    { name: "יוסי מזרחי", phone: "0505551234", source: "phone", status: "meeting", car_id: sportage, follow_up_at: inDays(1), notes: "מגיע עם המכונאי שלו. להכין היסטוריית טיפולים.", created_at: hoursAgo(50) },
-    { name: "דנה אברהם", phone: "0533334444", message: "מעוניינת ב־208, אבל צריכה לדבר עם בעלי", source: "site", status: "contacted", car_id: p208, follow_up_at: inDays(-1), created_at: hoursAgo(80) },
-    { name: "רון שטרן", phone: "0526667788", message: "מחפש רכב קטן לבת שלי. מתי הפיקנטו תהיה מוכנה?", source: "phone", status: "contacted", car_id: picanto, follow_up_at: inDays(3), created_at: hoursAgo(30) },
-    { name: "לימור חדד", phone: "0508889900", source: "manual", status: "new", car_id: i20, message: "ראתה את ה־i20 במגרש, ביקשה שנחזור אליה", created_at: hoursAgo(6) },
-    { name: "משה פרץ", phone: "0541112233", source: "site", status: "won", car_id: qashqai, notes: "נמכר. ביקש שנודיע לו על SUV נוסף לאח שלו.", created_at: hoursAgo(170) },
-    { name: "טל ביטון", phone: "0532221100", message: "יש מאזדה 3 עד 45 אלף?", source: "whatsapp", status: "lost", car_id: mazda, notes: "קנה במקום אחר.", created_at: hoursAgo(120) },
+    { name: "אבי כהן", phone: "0521234567", message: "הספורטז׳ עדיין זמינה? אפשר לבוא לראות מחר בערב?", source: "site", channel: "automoto", status: "new", car_id: sportage, created_at: hoursAgo(1) },
+    { name: "שירן גבאי", phone: "0547654321", message: "מה המחיר הסופי על ה־208? יש אפשרות למימון?", source: "manual", channel: "facebook", status: "new", car_id: p208, created_at: hoursAgo(3) },
+    { name: "מירב לוי", phone: "0549876543", message: "יש טסט לאוקטביה? כמה ק״מ בדיוק?", source: "manual", channel: "yad2", status: "contacted", car_id: octavia, follow_up_at: new Date().toISOString(), created_at: hoursAgo(26),
+      history: [ev(26, "in", "יש טסט לאוקטביה? כמה ק״מ בדיוק?"), ev(25, "out", "היי מירב, 156 אלף ק״מ, עברה טסט לאחרונה. מתי נוח לך לבוא?"), ev(4, "in", "ואפשר לבדוק אותה במכון?")] },
+    { name: "יוסי מזרחי", phone: "0505551234", source: "phone", channel: "phone", status: "meeting", car_id: sportage, follow_up_at: inDays(1), meeting_at: inDays(1), notes: "מגיע עם המכונאי שלו. להכין היסטוריית טיפולים.", created_at: hoursAgo(50),
+      history: [ev(50, "call", "התקשר מהמודעה ביד2. שאל על טיפולים ובלמים."), ev(49, "meeting", "נקבעה פגישה למחר")] },
+    { name: "דנה אברהם", phone: "0533334444", message: "מעוניינת ב־208, אבל צריכה לדבר עם בעלי", source: "site", channel: "automoto", status: "contacted", car_id: p208, follow_up_at: inDays(-1), created_at: hoursAgo(80),
+      history: [ev(80, "in", "מעוניינת ב־208, אבל צריכה לדבר עם בעלי"), ev(79, "out", "בשמחה, אני כאן לכל שאלה. אפשר גם לבוא יחד לראות.")] },
+    { name: "רון שטרן", phone: "0526667788", message: "מחפש רכב קטן לבת שלי. מתי הפיקנטו תהיה מוכנה?", source: "whatsapp", channel: "whatsapp", status: "contacted", car_id: picanto, follow_up_at: inDays(3), created_at: hoursAgo(30),
+      history: [ev(30, "in", "מחפש רכב קטן לבת שלי. מתי הפיקנטו תהיה מוכנה?"), ev(29, "out", "היי רון, היא בהכנה. אעדכן אותך ברגע שתהיה מוכנה.")] },
+    { name: "לימור חדד", phone: "0508889900", source: "manual", channel: "walkin", status: "new", car_id: i20, message: "ראתה את ה־i20 במגרש, ביקשה שנחזור אליה", created_at: hoursAgo(6) },
+    { name: "משה פרץ", phone: "0541112233", source: "manual", channel: "yad2", status: "won", car_id: qashqai, notes: "נמכר. ביקש שנודיע לו על SUV נוסף לאח שלו.", created_at: hoursAgo(170),
+      history: [ev(170, "in", "הקשקאי זמין? אפשר לראות היום?"), ev(169, "out", "כן, מחכה לך עד 19:00."), ev(150, "meeting", "הגיע לראות, נסיעת מבחן"), ev(100, "status", "נסגר")] },
+    { name: "טל ביטון", phone: "0532221100", message: "יש מאזדה 3 עד 45 אלף?", source: "whatsapp", channel: "whatsapp", status: "lost", car_id: mazda, notes: "קנה במקום אחר.", created_at: hoursAgo(120),
+      history: [ev(120, "in", "יש מאזדה 3 עד 45 אלף?"), ev(96, "out", "יש מאזדה 3 2016 בהכנה, ב־47,900."), ev(90, "status", "לא רלוונטי")] },
   ];
 }
 

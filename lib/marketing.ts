@@ -202,9 +202,14 @@ export function marketingTips(c: DealerCar, opts: { leads?: Lead[]; value?: { es
 }
 
 /** Leads per channel: site leads came from the AutoMoto ad, WhatsApp leads from WhatsApp; calls and manual leads are unattributed. */
-export function leadsByChannel(leads: Pick<Lead, "source">[]) {
+export function leadsByChannel(leads: (Pick<Lead, "source"> & { channel?: string | null })[]) {
   const out: Partial<Record<ChannelKey | "other", number>> = {};
-  for (const l of leads) { const k = l.source === "site" ? "automoto" : l.source === "whatsapp" ? "whatsapp" : "other"; out[k] = (out[k] ?? 0) + 1; }
+  const ad = new Set<string>(CHANNELS.map((c) => c.key));
+  for (const l of leads) {
+    const ch = l.channel ?? (l.source === "site" ? "automoto" : l.source === "whatsapp" ? "whatsapp" : "other");
+    const k = (ad.has(ch) ? ch : "other") as ChannelKey | "other";
+    out[k] = (out[k] ?? 0) + 1;
+  }
   return out;
 }
 

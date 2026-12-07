@@ -273,7 +273,8 @@ function CarPublishing({ car, dealer, accounts, leads, templates, onTemplates, o
         <div>
           <h2>{carTitle(car, makeHe)}</h2>
           <p className="muted small">{CAR_STATUS_HE[car.status]} · מחיר {car.target_price ? ils(car.target_price) : "לא נקבע"} · {leads.length} פניות
-            {leads.length > 0 && <> ({[byCh.automoto && `${byCh.automoto} מהאתר`, byCh.whatsapp && `${byCh.whatsapp} מוואטסאפ`, byCh.other && `${byCh.other} בטלפון או ידני`].filter(Boolean).join(", ")})</>}</p>
+            {leads.length > 0 && <> ({CHANNELS.filter((c) => byCh[c.key]).map((c) => `${byCh[c.key]} מ${c.label}`).concat(byCh.other ? [`${byCh.other} בטלפון או אחר`] : []).join(", ")})</>}
+            {leads.length > 0 && <> · <Link href={`/dealer/leads?car=${car.id}`} className="textlink">לפניות</Link></>}</p>
           <Link href={`/dealer/inventory?car=${car.id}`} className="textlink small">לתיק הרכב</Link>
         </div>
       </section>

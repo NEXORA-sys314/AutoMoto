@@ -9,6 +9,7 @@ import type { Region } from "@/lib/types";
 import type { DealerCar } from "@/lib/dealerTypes";
 import { REGION_HE, ils, makeHe } from "@/lib/i18n";
 import type { Dealer } from "./useDealer";
+import { DEFAULT_LEAD_SETTINGS, type LeadSettings } from "@/lib/leads";
 
 const num = (v: string) => { const x = parseInt(v.replace(/[^\d]/g, ""), 10); return Number.isFinite(x) ? x : 0; };
 const orNull = (v: string) => { const x = num(v); return x > 0 ? x : null; };
@@ -133,12 +134,42 @@ export default function Business({ dealer }: { dealer: Dealer }) {
         <p className="muted small">העדפות הרכישה (תקציב, יצרנים, דגמים, שנתונים, קילומטראז׳ ואזורים) נקבעות ונשמרות מ<Link href="/dealer" className="textlink">ציד העסקאות</Link>, וכל חיפוש חדש מתחיל מהן.</p>
       </section>
 
+      <LeadReplySettings demo={!!dealer.is_demo} />
+
       <div className="biz__save">
         <button className="btn btn--primary" onClick={save} disabled={!dirty || state === "saving"}>{state === "saving" ? "שומר…" : "שמירת ההגדרות"}</button>
         {state === "saved" && <span className="form-msg">נשמר ✓</span>}
         {state === "err" && <span className="form-msg form-msg--err" role="alert">השמירה נכשלה</span>}
       </div>
     </div>
+  );
+}
+
+/** How lead replies go out: suggested for the dealer to send, or sent automatically where a connected channel allows it. Saved on change. */
+function LeadReplySettings({ demo }: { demo: boolean }) {
+  const sb = supabase();
+  const [mode, setMode] = useState<LeadSettings["reply_mode"] | null>(null);
+  const [msg, setMsg] = useState("");
+  useEffect(() => { sb?.from("automoto_business").select("lead_settings").maybeSingle().then(({ data }) => setMode(((data?.lead_settings as LeadSettings) ?? DEFAULT_LEAD_SETTINGS).reply_mode)); }, [sb]);
+  async function pick(m: LeadSettings["reply_mode"]) {
+    setMode(m); setMsg("");
+    const { data: u } = await sb!.auth.getUser();
+    if (!u.user) return;
+    const { error } = await sb!.from("automoto_business").upsert({ user_id: u.user.id, lead_settings: { reply_mode: m }, updated_at: new Date().toISOString() });
+    setMsg(error ? "השמירה נכשלה" : "נשמר ✓");
+    if (!error) await logAction(sb!, "business.lead_settings", undefined, { reply_mode: m });
+  }
+  if (!mode) return null;
+  return (
+    <section className="biz__block">
+      <h2>מענה ללידים</h2>
+      <div className="biz__radio" role="radiogroup" aria-label="אופן המענה">
+        <label className="check"><input type="radio" name="reply_mode" checked={mode === "suggest"} onChange={() => pick("suggest")} /> <span><b>הצעת תשובות</b> <small className="muted">המערכת מציעה נוסח, אתם בודקים ושולחים.</small></span></label>
+        <label className="check"><input type="radio" name="reply_mode" checked={mode === "auto"} onChange={() => pick("auto")} /> <span><b>שליחה אוטומטית בערוצים מחוברים</b> <small className="muted">רק בערוץ שחובר בהרשאה רשמית ומאפשר שליחה. וואטסאפ ושיחות נשארים אצלכם.</small></span></label>
+      </div>
+      <p className="muted small">{demo ? "בחשבון הדמיה השליחה האוטומטית מדומה ומסומנת, ושום הודעה לא נשלחת ללקוח." : "עדיין אין ערוץ מחובר שמאפשר שליחה אוטומטית, ולכן בפועל תקבלו הצעות תשובה."}</p>
+      {msg && <span className="form-msg" role="status">{msg}</span>}
+    </section>
   );
 }
 

@@ -1,7 +1,7 @@
 "use client";
 import { supabase } from "@/lib/supabaseBrowser";
 import { logAction } from "@/lib/actions";
-import { newTaskId, type DealerCar, type PrepTask } from "@/lib/dealerTypes";
+import { LEAD_STATUS_HE, newTaskId, type DealerCar, type PrepTask } from "@/lib/dealerTypes";
 import type { Proposal } from "@/lib/dealerAgent";
 import { trackDeal, type TrackableDeal } from "../track";
 import { saveBusiness } from "../businessClient";
@@ -72,6 +72,22 @@ export async function executeProposal(p: Proposal): Promise<{ ok: boolean; messa
         if (error) throw error;
         await log(id);
         return { ok: true, message: "המחיר עודכן בתיק הרכב. לעדכון המודעות בכל הערוצים:", href: `/dealer/publish?car=${id}` };
+      }
+      case "lead_followup": {
+        const id = String(p.payload.lead_id);
+        const { data: lead, error: e1 } = await sb.from("automoto_leads").select("history,status").eq("id", id).single();
+        if (e1 || !lead) throw e1;
+        const days = Number(p.payload.follow_up_days) || 0;
+        const at = new Date(); at.setDate(at.getDate() + days); at.setHours(10, 0, 0, 0);
+        const status = p.payload.status as string | undefined;
+        const ev = [p.payload.note ? { at: now, kind: "note", text: String(p.payload.note), by: "agent" } : null, status && status !== lead.status ? { at: now, kind: "status", text: LEAD_STATUS_HE[status as keyof typeof LEAD_STATUS_HE] ?? status, by: "agent" } : null].filter(Boolean);
+        const { error } = await sb.from("automoto_leads").update({
+          ...(days ? { follow_up_at: at.toISOString() } : {}), ...(status ? { status, ...(status === "won" || status === "lost" ? { follow_up_at: null } : {}) } : {}),
+          history: [...((lead.history as unknown[]) ?? []), ...ev].slice(-80),
+        }).eq("id", id);
+        if (error) throw error;
+        await log(null, { lead_id: id });
+        return { ok: true, message: "הליד עודכן", href: "/dealer/leads" };
       }
       case "update_settings": {
         const { error } = await saveBusiness(sb, p.payload.patch as Record<string, number>);

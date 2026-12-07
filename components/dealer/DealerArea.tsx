@@ -19,7 +19,7 @@ type Props =
   | { view: "tracked" }
   | { view: "business" }
   | { view: "inventory" }
-  | { view: "leads" }
+  | { view: "leads"; carId?: string }
   | { view: "agent" }
   | { view: "inspect"; carId?: string }
   | { view: "publish"; carId?: string }
@@ -44,7 +44,7 @@ export default function DealerArea(props: Props) {
               <MarketOverview m={props.market} />
             </>
           )}
-          {props.view === "leads" && <Leads dealer={dealer} />}
+          {props.view === "leads" && <Leads dealer={dealer} carId={props.carId} />}
           {props.view === "agent" && (
             <>
               <div className="hunt__bar"><div>

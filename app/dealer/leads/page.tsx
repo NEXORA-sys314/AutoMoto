@@ -5,11 +5,14 @@ import DealerArea from "@/components/dealer/DealerArea";
 
 export const metadata: Metadata = { title: "לידים — אזור הסוחרים", robots: { index: false, follow: true } };
 
-export default function Page() {
+export const dynamic = "force-dynamic";
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ car?: string }> }) {
+  const { car } = await searchParams;
   return (
     <>
       <Header solid />
-      <section className="section section--soft dealer-page"><div className="container"><DealerArea view="leads" /></div></section>
+      <section className="section section--soft dealer-page"><div className="container"><DealerArea view="leads" carId={car?.slice(0, 60)} /></div></section>
       <Footer />
     </>
   );
