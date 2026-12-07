@@ -5,6 +5,7 @@ import { COST_PRESETS, SPEED_HE, defaultProfit, itemTotal, type CostItem, type L
 import { computeDeal, fourValues, scenarios, SCENARIO_HE } from "@/lib/dealMath";
 import { overheadPerCar, SYSTEM_DEFAULTS, type BusinessSettings } from "@/lib/business";
 import { loadBusiness } from "./businessClient";
+import { REPAIR_COVERS, repairTasks, repairsTotal, type CarAnalysis } from "@/lib/repairs";
 import { ils, kmFmt, makeHe } from "@/lib/i18n";
 import { useRouter } from "next/navigation";
 import { logAction } from "@/lib/actions";
@@ -53,6 +54,8 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
   // Business defaults (העסק שלי) and this deal's changes to them.
   const [biz, setBiz] = useState<BusinessSettings | null>(null);
   const [ov, setOv] = useState<Partial<Record<TimeKey, number>>>({});
+  // A car file for this listing with an inspection: its repairs come in as one cost line.
+  const [insp, setInsp] = useState<{ carId: string; total: number; count: number; covers: string[]; tasks: { key: string; label: string; cost: number }[] } | null>(null);
   const bizRef = useRef<BusinessSettings | null>(null);
   bizRef.current = biz;
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
@@ -84,7 +87,10 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
       listing_id: d.listing?.id ?? null, make: d.car.make, model: d.car.model, year: d.car.year,
       km: d.listing?.km || d.car.km || null, hand: d.listing?.hand ?? d.car.hand ?? null, city: d.listing?.city ?? null,
       bought_price: ask || res.maxBuy, bought_at: new Date().toISOString().slice(0, 10), target_price: sale, planned_profit: atBuy.afterOverhead, status: "bought",
-      tasks: items.map((c) => ({ id: newTaskId(), key: c.key, label: c.unit && (c.qty ?? 1) > 1 ? `${c.label} (${c.qty})` : c.label, cost: itemTotal(c), done: false })),
+      tasks: [
+        ...items.map((c) => ({ id: newTaskId(), key: c.key, label: c.unit && (c.qty ?? 1) > 1 ? `${c.label} (${c.qty})` : c.label, cost: itemTotal(c), done: false })),
+        ...(insp?.tasks ?? []).map((t) => ({ id: newTaskId(), ...t, done: false })),
+      ],
       // Everything the decision rested on, so the result can later be compared with what happened.
       assumptions: {
         sale, profit, ask, maxBuy: res.maxBuy, costs: res.costs, basis: d.value.basis, comparables: d.value.comparables,
@@ -131,15 +137,28 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
   }
 
   useEffect(() => { if (listingId) run({ id: listingId }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [listingId]);
+  useEffect(() => {
+    const sb = supabase();
+    if (!listingId || !sb) return;
+    sb.from("automoto_dealer_cars").select("id,analysis").eq("listing_id", listingId).limit(1).then(({ data }) => {
+      const a = data?.[0]?.analysis as CarAnalysis | null | undefined;
+      if (!data?.[0] || !a?.repairs?.length) return;
+      const inc = a.repairs.filter((r) => r.include);
+      const covers = [...new Set(inc.map((r) => REPAIR_COVERS[r.key]).filter(Boolean))];
+      setInsp({ carId: data[0].id as string, total: repairsTotal(a.repairs) + (a.maintenance ?? []).filter((m) => m.include).reduce((t, m) => t + Math.round((m.low + m.high) / 2), 0), count: inc.length, covers, tasks: repairTasks(a.repairs, a.maintenance) });
+      // The same work is never counted twice: preset lines the repairs already cover are switched off.
+      setRows((rs) => rs.map((r) => (covers.includes(r.key) ? { ...r, on: false } : r)));
+    });
+  }, [listingId]);
 
   const items = rows.filter((r) => r.on);
-  const costs = items.reduce((t, c) => t + itemTotal(c), 0);
+  const costs = items.reduce((t, c) => t + itemTotal(c), 0) + (insp?.total ?? 0);
   const base = { sale, prep: costs, days: tv("days"), financeRate: tv("rate"), dailyCost: tv("daily"), overhead: tv("overhead"), targetProfit: profit };
   const maxBuy = computeDeal({ ...base, buy: 0 }).maxBuy;
   const atBuy = computeDeal({ ...base, buy: ask || maxBuy });
   const res = { costs, maxBuy, profitAtAsk: ask ? atBuy.afterOverhead : undefined, gapToAsk: ask ? Math.round(ask - maxBuy) : undefined };
   const d = state.d;
-  const vals = d ? fourValues(d.value) : fourValues({ estimate: 0, low: 0, high: 0, floor: 0 });
+  const vals = d ? fourValues(d.value, insp ? insp.total : null) : fourValues({ estimate: 0, low: 0, high: 0, floor: 0 });
   const scen = sale > 0 ? scenarios({ ...base, buy: ask || maxBuy }, vals) : [];
   const parts = sale > 0 ? [
     { k: "buy", label: "קנייה", v: res.maxBuy },
@@ -312,6 +331,7 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
                   </li>
                 ))}
               </ul>
+              {insp && <p className="flip__insp">כולל תיקונים מבדיקת הרכב ({insp.count}): <b className="num">{ils(insp.total)}</b> · <Link href={`/dealer/inspect?car=${insp.carId}`} className="textlink">עריכה</Link>{insp.covers.length > 0 && <small className="muted"> שורות שהתיקונים כבר מכסים כובו, כדי שלא ייספרו פעמיים.</small>}</p>}
               <p className="flip__total">סה״כ הכנה: <b className="num">{ils(res.costs)}</b></p>
               <button type="button" className="btn btn--primary btn--block" onClick={bought} disabled={buying}>{buying ? "מוסיף…" : `✓ קניתי את הרכב ב־${ils(ask || res.maxBuy)}, להוסיף למלאי`}</button>
               <p className="muted small">רכב יקר או דגם עם תקלה ידועה? שווה לשלם על בדיקה במכון או לקחת מכונאי. בדרך כלל זה מוריד מהמחיר יותר ממה שזה עולה.</p>

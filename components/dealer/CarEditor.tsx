@@ -135,6 +135,7 @@ export default function CarEditor({ car, dealer, leads, onClose, onSaved, onPatc
 
         {/* Next step */}
         <div className="editor__actions">
+          <Link href={`/dealer/inspect?car=${car.id}`} className="btn btn--ghost btn--sm">בדיקת רכב ותיקונים</Link>
           {car.status === "bought" && <button className="btn btn--primary btn--sm" onClick={() => onPatch({ status: "prep" })}>התחלת הכנה</button>}
           {car.status === "prep" && <button className="btn btn--primary btn--sm" onClick={() => onPatch({ status: "ready" })}>✓ הרכב מוכן</button>}
           {car.status === "ready" && <button className="btn btn--ghost btn--sm" onClick={() => onPatch({ status: "prep" })}>חזרה להכנה</button>}

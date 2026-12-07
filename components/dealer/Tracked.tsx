@@ -72,7 +72,7 @@ export default function Tracked({ dealer }: { dealer: Dealer }) {
       <div className="hunt__bar"><div>
         <h1>עסקאות במעקב</h1>
         <p className="muted">רכבים שסימנתם בציד העסקאות. כל רכב שומר את המודעה ואת החישוב מהרגע שסימנתם אותו. כשקונים, הוא עובר למלאי עם כל המידע.</p>
-      </div></div>
+      </div><Link href="/dealer/add" className="btn btn--primary btn--sm">+ עסקה ידנית</Link></div>
       {err && <p className="form-msg form-msg--err" role="alert">{err}</p>}
 
       {cars.length === 0 && (
@@ -110,6 +110,7 @@ export default function Tracked({ dealer }: { dealer: Dealer }) {
               <div className="hunt-card__actions">
                 {c.listing_id && <Link href={`/dealer/calculator?id=${encodeURIComponent(c.listing_id)}`} className="btn btn--primary btn--sm">חישוב עסקה</Link>}
                 {s?.url && <a href={s.url} target="_blank" rel="noreferrer" className="btn btn--ghost btn--sm">למודעה</a>}
+                <Link href={`/dealer/inspect?car=${c.id}`} className="btn btn--ghost btn--sm">בדיקה ותיקונים</Link>
                 <button className="btn btn--ghost btn--sm" onClick={() => bought(c)} disabled={busy === c.id}>קניתי</button>
                 <button className="btn btn--ghost btn--sm trk__drop" onClick={() => drop(c)} disabled={busy === c.id}>הסרה</button>
               </div>

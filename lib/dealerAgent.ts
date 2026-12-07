@@ -47,6 +47,7 @@ const PAGES = {
   leads: { href: "/dealer/leads", label: "ניהול לידים" },
   business: { href: "/dealer/business", label: "העסק שלי" },
   calculator: { href: "/dealer/calculator", label: "מחשבון עסקה" },
+  add_deal: { href: "/dealer/add", label: "הוספת עסקה ידנית" },
 } as const;
 
 const SYSTEM = `You are the AutoMoto assistant for an Israeli used-car dealer. You work inside their dealer workspace and speak Hebrew (short, practical, like an experienced colleague; use the dealer's own words for cars).
@@ -56,7 +57,7 @@ What you can do, always through tools:
 - Analyse one car (analyze_car): four values (normal, current, improved, quick sale), the highest price to pay for the dealer's target profit, three scenarios, time costs and overhead from the business settings, and sellability.
 - Read the dealer's car files (list_my_cars) and business performance and settings (business_overview).
 - Propose changes: track a deal, mark a car bought, move a car to another stage, add a prep task, change business settings. These tools do NOT carry anything out: they show the dealer an approval card. After proposing, say what you proposed and that it waits for their approval. Never say it was done.
-- Point to a screen (open_page) when the dealer should continue there.
+- Point to a screen (open_page) when the dealer should continue there. A car found outside the feed (a link, screenshot or description) is added on the add_deal screen; photos, defects and repair costs for a car file are on its inspection screen (open it with open_page inspect and the car_id).
 
 Rules:
 - Every number you quote must come from a tool result. Never compute profits, prices or percentages yourself, and never invent listings, ids, cars or history.
@@ -90,7 +91,7 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
   { eager_input_streaming: true, name: "propose_set_status", description: "Propose moving a car file to another stage. sold needs sold_price.", input_schema: { type: "object", properties: { car_id: { type: "string" }, status: { type: "string", enum: ["bought", "prep", "ready", "published", "sold"] }, sold_price: { type: "integer" } }, required: ["car_id", "status"] } },
   { eager_input_streaming: true, name: "propose_add_task", description: "Propose adding a preparation task (test, service, bodywork, detailing...) with a cost to a car file.", input_schema: { type: "object", properties: { car_id: { type: "string" }, label: { type: "string" }, cost: { type: "integer" } }, required: ["car_id", "label"] } },
   { eager_input_streaming: true, name: "propose_update_settings", description: "Propose changing business settings.", input_schema: { type: "object", properties: { target_profit: { type: "integer" }, target_days: { type: "integer" }, monthly_sales: { type: "integer" }, finance_rate_pct: { type: "number" }, daily_cost: { type: "integer" } } } },
-  { eager_input_streaming: true, name: "open_page", description: "Show the dealer a button to a screen.", input_schema: { type: "object", properties: { page: { type: "string", enum: Object.keys(PAGES) }, listing_id: { type: "string", description: "For calculator: open it on this listing" } }, required: ["page"] } },
+  { eager_input_streaming: true, name: "open_page", description: "Show the dealer a button to a screen.", input_schema: { type: "object", properties: { page: { type: "string", enum: [...Object.keys(PAGES), "inspect"] }, car_id: { type: "string", description: "For inspect" }, listing_id: { type: "string", description: "For calculator: open it on this listing" } }, required: ["page"] } },
 ];
 
 export interface Ctx {
@@ -222,6 +223,7 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: Ctx): 
             bought_price: c.bought_price ?? undefined, target_price: c.target_price ?? undefined, planned_profit: p.planned ?? undefined, actual_profit: p.actual ?? undefined,
             open_tasks: c.tasks.filter((t) => !t.done).map((t) => t.label), days_in_stock: c.status !== "tracking" && c.status !== "sold" ? daysSince(c.bought_at) : undefined,
             asking_when_tracked: c.source?.price,
+            repairs_from_inspection: (c.analysis as { repairs?: { include: boolean; cost: number }[] } | null)?.repairs?.filter((r) => r.include).reduce((t, r) => t + r.cost, 0),
           };
         }),
       });
@@ -289,6 +291,12 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: Ctx): 
       return propose(ctx, "update_settings", "עדכון הגדרות העסק", lines, { patch });
     }
     case "open_page": {
+      if (str(input.page) === "inspect") {
+        const c = (await cars(ctx)).find((x) => x.id === str(input.car_id));
+        if (!c) throw new Error("inspect needs a car_id from list_my_cars");
+        ctx.emit({ t: "link", href: `/dealer/inspect?car=${c.id}`, label: `בדיקת רכב: ${title(c)}` });
+        return JSON.stringify({ shown: true });
+      }
       const page = PAGES[str(input.page) as keyof typeof PAGES];
       if (!page) throw new Error("unknown page");
       const lid = str(input.listing_id);
