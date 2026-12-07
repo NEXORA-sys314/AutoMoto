@@ -23,6 +23,8 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
   const [err, setErr] = useState("");
   const [biz, setBiz] = useState<{ target_days?: number | null; target_profit?: number | null }>({});
   const [onlyAlerts, setOnlyAlerts] = useState(false);
+  // On a phone the board shows one stage at a time (tabs) instead of squeezed columns.
+  const [stage, setStage] = useState<CarStatus | null>(null);
 
   const load = useCallback(async () => {
     if (!sb) return;
@@ -79,6 +81,8 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
     return m;
   }, [cars, biz, leadCounts]);
   const alertCount = Object.keys(alerts).length;
+  // Phone tabs open on the first stage that has cars.
+  useEffect(() => { if (cars && stage === null) setStage(COLS.find((st) => cars.some((c) => c.status === st)) ?? COLS[0]); }, [cars, stage]);
 
   // Tomorrow's plan: open tasks grouped by kind, so all tests (or all washes) are done in one run.
   const plan = useMemo(() => {
@@ -150,11 +154,19 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
       )}
 
       {cars.length > 0 && view === "board" && (
+        <>
+        <div className="inv-stages" role="tablist" aria-label="שלבים">
+          {COLS.map((st) => (
+            <button key={st} role="tab" aria-selected={stage === st} className={`inv-stage inv-stage--${st} ${stage === st ? "on" : ""}`} onClick={() => setStage(st)}>
+              {CAR_STATUS_HE[st]} <span>{cars.filter((c) => c.status === st && (!onlyAlerts || alerts[c.id])).length}</span>
+            </button>
+          ))}
+        </div>
         <div className="inv-board">
           {COLS.map((st) => {
             const col = cars.filter((c) => c.status === st && (!onlyAlerts || alerts[c.id]));
             return (
-              <section key={st} className={`inv-col inv-col--${st}`}>
+              <section key={st} className={`inv-col inv-col--${st} ${stage === st ? "is-stage" : ""}`}>
                 <h2>{CAR_STATUS_HE[st]} <span>{col.length}</span></h2>
                 {col.length === 0 && <p className="inv-col__empty">אין רכבים</p>}
                 {col.map((c) => {
@@ -190,6 +202,7 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
             );
           })}
         </div>
+        </>
       )}
 
       {cars.length > 0 && view === "plan" && (

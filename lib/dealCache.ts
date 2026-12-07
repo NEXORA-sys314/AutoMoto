@@ -45,7 +45,7 @@ const slim = ({ l, m, gross, pct, prep, net, roi, speed, medianDaysListed, suspi
 });
 
 async function compute(): Promise<{ real: CachedDeal[]; samples: CachedDeal[] }> {
-  const pool = await getPool({ includeDemo: false });
+  const pool = await getPool({ includeDemo: false, strict: true });
   const now = new Date();
   const extra: Listing[] = showcaseListings(pool, now);
   const rows = findDeals(pool, { minGapPct: LOOSEST_GAP }, now, extra);
@@ -86,17 +86,17 @@ export const cachedHistory = unstable_cache(async () => {
 export const cachedDeals = unstable_cache(compute, ["dealer-deals-v3"], { revalidate: REVALIDATE });
 
 /** Make → models, for the filter dropdowns and the calculator. */
-export const cachedModelIndex = unstable_cache(async () => makeModelIndex(await getPool({ includeDemo: false })), ["model-index-v1"], { revalidate: REVALIDATE });
+export const cachedModelIndex = unstable_cache(async () => makeModelIndex(await getPool({ includeDemo: false, strict: true })), ["model-index-v1"], { revalidate: REVALIDATE });
 
 /** Market overview for the calculator page. */
 export const cachedMarketView = unstable_cache(async () => {
-  const ins = computeInsights(await getPool({ includeDemo: false }));
+  const ins = computeInsights(await getPool({ includeDemo: false, strict: true }));
   return { chart: ins.chart, bestMakes: ins.bestMakes, total: ins.totalListings };
 }, ["market-view-v1"], { revalidate: REVALIDATE });
 
 /** The dealer market overview and the makes/models views (lib/marketOverview). */
 export const cachedMarket = unstable_cache(async () => {
   const now = new Date();
-  const [pool, { real, samples }, h] = await Promise.all([getPool({ includeDemo: false }), cachedDeals(), history(now)]);
+  const [pool, { real, samples }, h] = await Promise.all([getPool({ includeDemo: false, strict: true }), cachedDeals(), history(now)]);
   return buildMarket(pool, [...real, ...samples], h.stats, h.historyDays, now);
 }, ["dealer-market-v2"], { revalidate: REVALIDATE });

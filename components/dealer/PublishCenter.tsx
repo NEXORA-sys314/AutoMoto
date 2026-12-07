@@ -182,6 +182,8 @@ function CarPublishing({ car, dealer, accounts, leads, templates, onTemplates, o
   const [value, setValue] = useState<Value>(null);
   const [newPrice, setNewPrice] = useState("");
   const [note, setNote] = useState("");
+  const [chTab, setChTab] = useState<ChannelKey>(opts.channels[0] ?? CHANNELS[0].key);
+  const [allBusy, setAllBusy] = useState(false);
 
   useEffect(() => {
     dealerFetch("/api/dealer/flip", { car: { make: car.make, model: car.model, year: car.year, km: car.km ?? undefined, hand: car.hand ?? undefined, gearbox: car.gearbox === "manual" || car.gearbox === "automatic" ? car.gearbox : undefined } })
@@ -258,6 +260,34 @@ function CarPublishing({ car, dealer, accounts, leads, templates, onTemplates, o
     await onSave({ target_price: price, description: next.description, marketing: next.marketing, overrides: { ...(car.overrides ?? {}), price_cut_at: price < old ? new Date().toISOString().slice(0, 10) : (car.overrides as { price_cut_at?: string } | undefined)?.price_cut_at } });
     setNewPrice("");
     setNote(`המחיר עודכן ל־${ils(price)}.${manual.length ? ` ב${manual.join(", ")} צריך לעדכן ידנית (הטקסט המעודכן מוכן להעתקה).` : ""}`);
+  }
+
+  /** "Publish to all": one approval for every selected channel. Direct and connected channels publish now; manual ones get text ready to copy. */
+  async function publishAll() {
+    const keys = opts.channels.filter((k) => mk(car).channels?.[k]?.status !== "active");
+    if (!keys.length) return setNote("כל הערוצים שנבחרו כבר פעילים.");
+    const auto = keys.filter((k) => channelReach(k, dealer, accounts) !== "manual");
+    const manual = keys.filter((k) => channelReach(k, dealer, accounts) === "manual");
+    const msg = [auto.length ? `לפרסם עכשיו ב: ${auto.map((k) => channelDef(k).label).join(", ")}` : "", manual.length ? `להכין טקסט להעתקה ל: ${manual.map((k) => channelDef(k).label).join(", ")}` : ""].filter(Boolean).join("\n");
+    if (!confirm(`${msg}\n\nלהמשיך?`)) return;
+    setAllBusy(true); setNote("");
+    const nd = { ...drafts };
+    for (const k of keys) if (!nd[k]?.text) { const a = buildAd(facts, k, opts); nd[k] = { title: a.title, text: a.text }; }
+    setDrafts(nd);
+    let next: DealerCar = car; let patch: Partial<DealerCar> = {};
+    const failed: string[] = [];
+    for (const k of auto) {
+      const r = await publishChannel(next, k, dealer, accounts, nd[k]!);
+      next = { ...next, marketing: r.marketing as Record<string, unknown>, ...(r.patch ?? {}) }; patch = { ...patch, ...(r.patch ?? {}) };
+      if (r.error) failed.push(channelDef(k).label);
+    }
+    if (auto.length) await onSave({ marketing: next.marketing, ...patch });
+    setAllBusy(false);
+    const ok = auto.filter((k) => !failed.includes(channelDef(k).label)).map((k) => channelDef(k).label);
+    setNote([ok.length ? `✓ פורסם ב${ok.join(", ")}${auto.some((k) => channelReach(k, dealer, accounts) === "simulated") ? " (ערוצים מחוברים: הדמיה)" : ""}.` : "",
+      failed.length ? `נכשל ב${failed.join(", ")}.` : "",
+      manual.length ? `ב${manual.map((k) => channelDef(k).label).join(", ")} אין פרסום אוטומטי: הטקסט מוכן, פתחו את הלשונית, העתיקו ולחצו ״פרסמתי״.` : ""].filter(Boolean).join(" "));
+    if (manual.length) setChTab(manual[0]);
   }
 
   async function copy(k: ChannelKey) {
@@ -346,8 +376,22 @@ function CarPublishing({ car, dealer, accounts, leads, templates, onTemplates, o
       <section className="pubc__sec">
         <h3>ערוצים</h3>
         {note && <p className="form-msg" role="status">{note}</p>}
-        <div className="pubc__chs">
+        <div className="pubc__all">
+          <button className="btn btn--primary" onClick={publishAll} disabled={allBusy || !opts.channels.length}>{allBusy ? "משגר…" : `🚀 שגר בכולם (${opts.channels.length})`}</button>
+          <span className="muted small">לפי הערוצים שנבחרו ביצירת המודעה. ערוץ בלי חיבור מקבל טקסט מוכן להעתקה.</span>
+        </div>
+        <div className="pubc__tabs" role="tablist" aria-label="ערוצים">
           {CHANNELS.map((c) => {
+            const st = m.channels?.[c.key]?.status ?? "draft";
+            return (
+              <button key={c.key} role="tab" aria-selected={chTab === c.key} className={`pubc__tab ${chTab === c.key ? "on" : ""}`} onClick={() => setChTab(c.key)}>
+                <i className={`pubc__dot pubc__dot--${st}`} aria-hidden />{c.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="pubc__chs">
+          {CHANNELS.filter((c) => c.key === chTab).map((c) => {
             const p = m.channels?.[c.key];
             const reach = channelReach(c.key, dealer, accounts);
             const d = drafts[c.key];

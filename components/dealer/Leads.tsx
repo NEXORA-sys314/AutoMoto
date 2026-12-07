@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
 import { LEAD_STATUS_HE, carTitle, type DealerCar, type LeadStatus } from "@/lib/dealerTypes";
 import {
@@ -52,6 +52,7 @@ export default function Leads({ dealer, carId }: { dealer: Dealer; carId?: strin
   const [adding, setAdding] = useState(false);
   const [f, setF] = useState({ name: "", phone: "", car: carId ?? "", channel: "phone" as LeadChannel, message: "" });
   const [err, setErr] = useState("");
+  const [q, setQ] = useState("");
 
   const load = useCallback(async () => {
     if (!sb) return;
@@ -97,9 +98,18 @@ export default function Leads({ dealer, carId }: { dealer: Dealer; carId?: strin
   const stats = useMemo(() => leadStats(all), [all]);
   const waiting = all.filter(awaitingReply);
   const meetings = all.filter((l) => OPEN.includes(l.status) && l.meeting_at && new Date(l.meeting_at) >= new Date(new Date().setHours(0, 0, 0, 0)));
-  const scope = all.filter((l) => (!carF || l.car_id === carF) && (!chF || leadChannel(l) === chF));
+  const query = q.trim().toLowerCase();
+  const scope = all.filter((l) => (!carF || l.car_id === carF) && (!chF || leadChannel(l) === chF)
+    && (!query || l.name.toLowerCase().includes(query) || (l.phone ?? "").includes(query.replace(/\D/g, "") || "~") || (l.car_id && carById[l.car_id] ? carTitle(carById[l.car_id], makeHe).toLowerCase().includes(query) : false)));
   const shown = scope.filter((l) => filter === "all" ? true : filter === "open" ? OPEN.includes(l.status) : filter === "waiting" ? awaitingReply(l) : filter === "meetings" ? meetings.includes(l) : l.status === filter)
-    .sort((a, b) => filter === "meetings" ? (a.meeting_at ?? "").localeCompare(b.meeting_at ?? "") : Number(awaitingReply(b)) - Number(awaitingReply(a)) || interestScore(b).score - interestScore(a).score);
+    .sort((a, b) => filter === "meetings" ? (a.meeting_at ?? "").localeCompare(b.meeting_at ?? "") : lastAt(b).localeCompare(lastAt(a)));
+  const current = open ? all.find((l) => l.id === open) ?? null : null;
+  // On a wide screen the newest conversation opens by itself, as in WhatsApp on desktop.
+  useEffect(() => {
+    if (open || !leads?.length || typeof window === "undefined" || !window.matchMedia("(min-width: 900px)").matches) return;
+    setOpen(shown[0]?.id ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leads]);
 
   if (!leads) return <div className="skeleton" style={{ height: 240 }} />;
 
@@ -153,34 +163,60 @@ export default function Leads({ dealer, carId }: { dealer: Dealer; carId?: strin
         </div>
       )}
 
-      <div className="leads__filters">
-        <div className="chip-set leads-filter">
-          <button className={`chip ${filter === "waiting" ? "on" : ""}`} onClick={() => setFilter("waiting")}>ממתינים למענה ({waiting.length})</button>
-          <button className={`chip ${filter === "open" ? "on" : ""}`} onClick={() => setFilter("open")}>פתוחים ({all.filter((l) => OPEN.includes(l.status)).length})</button>
-          <button className={`chip ${filter === "meetings" ? "on" : ""}`} onClick={() => setFilter("meetings")}>פגישות ({meetings.length})</button>
-          {STATUSES.map((s) => <button key={s} className={`chip ${filter === s ? "on" : ""}`} onClick={() => setFilter(s)}>{LEAD_STATUS_HE[s]} ({all.filter((l) => l.status === s).length})</button>)}
-          <button className={`chip ${filter === "all" ? "on" : ""}`} onClick={() => setFilter("all")}>הכול ({all.length})</button>
-        </div>
-        <div className="leads__selects">
-          <select aria-label="סינון לפי רכב" value={carF} onChange={(e) => setCarF(e.target.value)}><option value="">כל הרכבים</option>{cars.filter((c) => all.some((l) => l.car_id === c.id)).map((c) => <option key={c.id} value={c.id}>{carTitle(c, makeHe)}</option>)}</select>
-          <select aria-label="סינון לפי מקור" value={chF} onChange={(e) => setChF(e.target.value as LeadChannel | "")}><option value="">כל המקורות</option>{CHANNEL_KEYS.filter((k) => all.some((l) => leadChannel(l) === k)).map((k) => <option key={k} value={k}>{LEAD_CHANNEL_HE[k]}</option>)}</select>
-        </div>
-      </div>
-
-      {all.length === 0 && (
+      {all.length === 0 ? (
         <div className="inv-empty">
           <h2>עוד אין פניות</h2>
           <p className="muted">כשרכב שלכם מפורסם באתר, קונים יכולים להשאיר פרטים והם נכנסים לכאן מיד. פניות מיד2, פייסבוק או טלפון מוסיפים ב"ליד חדש".</p>
         </div>
+      ) : (
+        <div className={`wa ${current ? "wa--chat" : ""}`}>
+          <aside className="wa__list" aria-label="אנשי קשר">
+            <div className="wa__search">
+              <input type="search" placeholder="חיפוש שם, טלפון או רכב" value={q} onChange={(e) => setQ(e.target.value)} aria-label="חיפוש" />
+            </div>
+            <div className="wa__filters chip-set">
+              <button className={`chip ${filter === "waiting" ? "on" : ""}`} onClick={() => setFilter("waiting")}>ממתינים ({waiting.length})</button>
+              <button className={`chip ${filter === "open" ? "on" : ""}`} onClick={() => setFilter("open")}>פתוחים ({all.filter((l) => OPEN.includes(l.status)).length})</button>
+              <button className={`chip ${filter === "meetings" ? "on" : ""}`} onClick={() => setFilter("meetings")}>פגישות ({meetings.length})</button>
+              {STATUSES.slice(3).map((s) => <button key={s} className={`chip ${filter === s ? "on" : ""}`} onClick={() => setFilter(s)}>{LEAD_STATUS_HE[s]} ({all.filter((l) => l.status === s).length})</button>)}
+              <button className={`chip ${filter === "all" ? "on" : ""}`} onClick={() => setFilter("all")}>הכול ({all.length})</button>
+            </div>
+            <div className="wa__selects">
+              <select aria-label="סינון לפי רכב" value={carF} onChange={(e) => setCarF(e.target.value)}><option value="">כל הרכבים</option>{cars.filter((c) => all.some((l) => l.car_id === c.id)).map((c) => <option key={c.id} value={c.id}>{carTitle(c, makeHe)}</option>)}</select>
+              <select aria-label="סינון לפי מקור" value={chF} onChange={(e) => setChF(e.target.value as LeadChannel | "")}><option value="">כל המקורות</option>{CHANNEL_KEYS.filter((k) => all.some((l) => leadChannel(l) === k)).map((k) => <option key={k} value={k}>{LEAD_CHANNEL_HE[k]}</option>)}</select>
+            </div>
+            {shown.length === 0 && <p className="muted small wa__none">אין שיחות בסינון הזה.</p>}
+            <ul className="wa__contacts">
+              {shown.map((l) => {
+                const ev = timeline(l), lastEv = ev[ev.length - 1], car = l.car_id ? carById[l.car_id] : undefined, wait = awaitingReply(l);
+                return (
+                  <li key={l.id}>
+                    <button className={`wa__contact ${open === l.id ? "on" : ""}`} onClick={() => setOpen(l.id)} aria-current={open === l.id}>
+                      <Avatar name={l.name} />
+                      <span className="wa__cmain">
+                        <span className="wa__crow"><b>{l.name}</b><time className={wait ? "is-wait" : ""}>{clock(lastAt(l))}</time></span>
+                        <span className="wa__crow">
+                          <span className="wa__preview">{lastEv ? `${lastEv.kind === "out" ? "✓ " : lastEv.kind === "in" ? "" : `${EVENT_HE[lastEv.kind]}: `}${lastEv.text || EVENT_HE[lastEv.kind]}` : car ? carTitle(car, makeHe) : LEAD_CHANNEL_HE[leadChannel(l)]}</span>
+                          {wait ? <i className="wa__badge" aria-label="ממתין למענה">1</i> : l.meeting_at && OPEN.includes(l.status) ? <i className="wa__meet" title={`פגישה ${fmtAt(l.meeting_at)}`}>📅</i> : null}
+                        </span>
+                        <span className="wa__cmeta">{car ? `🚗 ${carTitle(car, makeHe)} · ` : ""}{LEAD_CHANNEL_HE[leadChannel(l)]} · {LEAD_STATUS_HE[l.status]}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </aside>
+          <section className="wa__pane">
+            {current ? (
+              <Chat key={current.id} l={current} car={current.car_id ? carById[current.car_id] : undefined} stock={stock} dealer={dealer} settings={settings} accounts={accounts}
+                onBack={() => setOpen(null)} patch={(p) => patch(current.id, p)} log={(k, t, x, sim) => log(current, k, t, x, sim)} />
+            ) : (
+              <div className="wa__empty"><span aria-hidden>💬</span><p>בחרו שיחה מהרשימה</p></div>
+            )}
+          </section>
+        </div>
       )}
-      {all.length > 0 && shown.length === 0 && <p className="muted">אין לידים בסינון הזה.</p>}
-
-      <div className="lead-list">
-        {shown.map((l) => (
-          <LeadCard key={l.id} l={l} car={l.car_id ? carById[l.car_id] : undefined} stock={stock} dealer={dealer} settings={settings} accounts={accounts}
-            open={open === l.id} onToggle={() => setOpen(open === l.id ? null : l.id)} patch={(p) => patch(l.id, p)} log={(k, t, x, sim) => log(l, k, t, x, sim)} />
-        ))}
-      </div>
 
       {stats.total > 0 && (
         <details className="leads-stats">
@@ -199,133 +235,182 @@ export default function Leads({ dealer, carId }: { dealer: Dealer; carId?: strin
   );
 }
 
-function LeadCard({ l, car, stock, dealer, settings, accounts, open, onToggle, patch, log }: {
-  l: CrmLead; car?: DealerCar; stock: DealerCar[]; dealer: Dealer; settings: LeadSettings; accounts: ChannelAccounts; open: boolean;
-  onToggle: () => void; patch: (p: Partial<CrmLead>) => void; log: (k: LeadEventKind, text: string, extra?: Partial<CrmLead>, simulated?: boolean) => void;
+const lastAt = (l: CrmLead) => { const ev = timeline(l); return ev[ev.length - 1]?.at ?? l.created_at; };
+function clock(iso: string): string {
+  const d = new Date(iso), now = new Date();
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return "אתמול";
+  return d.toLocaleDateString("he-IL", { day: "numeric", month: "numeric" });
+}
+const dayLabel = (iso: string) => { const w = when(iso); return w.startsWith("לפני") || w.startsWith("בעוד") ? new Date(iso).toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" }) : w; };
+const AV_COLORS = ["#0f766e", "#1d4ed8", "#7c3aed", "#b45309", "#be123c", "#15803d", "#0369a1", "#a21caf"];
+function Avatar({ name, big }: { name: string; big?: boolean }) {
+  const parts = name.trim().split(/\s+/);
+  const init = (parts[0]?.[0] ?? "?") + (parts[1]?.[0] ?? "");
+  let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return <span className={`wa__av ${big ? "wa__av--big" : ""}`} style={{ background: AV_COLORS[h % AV_COLORS.length] }} aria-hidden>{init}</span>;
+}
+
+/** One conversation, WhatsApp-style: the car it is about on top, the message history, ready replies and a composer. Details open in a side drawer. */
+function Chat({ l, car, stock, dealer, settings, accounts, onBack, patch, log }: {
+  l: CrmLead; car?: DealerCar; stock: DealerCar[]; dealer: Dealer; settings: LeadSettings; accounts: ChannelAccounts;
+  onBack: () => void; patch: (p: Partial<CrmLead>) => void; log: (k: LeadEventKind, text: string, extra?: Partial<CrmLead>, simulated?: boolean) => void;
 }) {
   const [reply, setReply] = useState("");
   const [note, setNote] = useState("");
   const [noteKind, setNoteKind] = useState<LeadEventKind>("note");
+  const [info, setInfo] = useState(false);
   const [meet, setMeet] = useState(() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(17, 30, 0, 0); return localInput(d); });
   const [ai, setAi] = useState<{ busy?: boolean; msg?: string }>({});
   const interest = interestScore(l);
   const ch = leadChannel(l);
-  const waiting = awaitingReply(l);
   const ev = timeline(l);
-  const last = [...ev].reverse().find((e) => e.kind === "in");
   const alts = alternativesFor(car, stock);
-  const sugg = open ? suggestReplies(l, car, dealer, alts) : [];
+  const sugg = suggestReplies(l, car, dealer, alts);
   const overdue = l.follow_up_at && OPEN.includes(l.status) && new Date(l.follow_up_at) <= new Date(new Date().setHours(23, 59, 59, 999));
   const autoSend = settings.reply_mode === "auto" && dealer.is_demo && (ch === "yad2" || ch === "facebook" || ch === "instagram") && accounts[ch]?.connected;
   const link = car?.public_id && !dealer.is_demo ? `\n${SITE_URL}/car/${car.public_id}` : "";
+  const bottom = useRef<HTMLDivElement>(null);
+  useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [ev.length]);
 
   function sent(text: string, simulated = false) {
     log("out", text, l.status === "new" ? { status: "contacted", follow_up_at: l.follow_up_at ?? inDays(1) } : {}, simulated);
     setReply("");
   }
 
+  let lastDay = "";
   return (
-    <article className={`lead lead--${l.status} ${open ? "is-open" : ""}`}>
-      <button className="lead__head" onClick={onToggle} aria-expanded={open}>
-        <span className={`lead__score lead__score--${interest.level}`} title={`דירוג עניין משוער: ${interest.why.join(", ") || "אין מספיק מידע"}`}>{interest.score}</span>
-        <span className="lead__who">
-          <strong>{l.name}</strong>
-          <span className="muted">{LEAD_CHANNEL_HE[ch]} · {when(l.created_at)}{car ? ` · ${carTitle(car, makeHe)}` : ""}</span>
-          {last && <span className="lead__msg">“{last.text}”</span>}
-        </span>
-        <span className="lead__badges">
-          {waiting && <em className="flag flag--bad">ממתין למענה</em>}
-          {l.meeting_at && OPEN.includes(l.status) && <em className="flag flag--info">פגישה {fmtAt(l.meeting_at)}</em>}
-          {overdue && !waiting && <em className="flag flag--warn">לחזור היום</em>}
-          <em className="lead__st">{LEAD_STATUS_HE[l.status]}</em>
-        </span>
-      </button>
+    <div className={`wa__chat ${info ? "wa__chat--info" : ""}`}>
+      <header className="wa__head">
+        <button className="wa__back" onClick={onBack} aria-label="חזרה לרשימה">→</button>
+        <Avatar name={l.name} />
+        <button className="wa__who" onClick={() => setInfo(!info)} aria-expanded={info}>
+          <b>{l.name}</b>
+          <small>{LEAD_CHANNEL_HE[ch]} · {LEAD_STATUS_HE[l.status]} · עניין {LEVEL_HE[interest.level]}</small>
+        </button>
+        <div className="wa__hact">
+          {l.phone && <a href={`tel:${l.phone}`} className="wa__icon" aria-label="התקשרות" onClick={() => log("call", "התקשרתי", l.status === "new" ? { status: "contacted" } : {})}>📞</a>}
+          <button className="wa__icon" onClick={() => setInfo(!info)} aria-label="פרטי הליד" aria-pressed={info}>ⓘ</button>
+        </div>
+      </header>
 
-      {open && (
-        <div className="lead__body">
-          <div className="lead__col">
-            <h4>שיחה</h4>
-            {ev.length === 0 && <p className="muted small">עוד אין היסטוריה. רשמו שיחה או הודעה.</p>}
-            <ol className="lead__tl">
-              {ev.map((e, i) => <li key={i} className={`tl tl--${e.kind}`}><small className="muted">{EVENT_HE[e.kind]} · {fmtAt(e.at)}{e.simulated ? " · הדמיה" : ""}</small><p>{e.text || "—"}</p></li>)}
-            </ol>
-            <form className="lead__log" onSubmit={(e) => { e.preventDefault(); if (!note.trim() && noteKind !== "call") return; log(noteKind, note.trim(), noteKind === "call" && l.status === "new" ? { status: "contacted" } : {}); setNote(""); }}>
-              <select aria-label="סוג רישום" value={noteKind} onChange={(e) => setNoteKind(e.target.value as LeadEventKind)}>
-                <option value="note">הערה</option><option value="call">שיחה שהתקיימה</option><option value="in">הלקוח כתב</option><option value="out">כתבתי ללקוח</option>
-              </select>
-              <input aria-label="תוכן" maxLength={500} placeholder={noteKind === "call" ? "על מה דיברתם" : "מה נאמר"} value={note} onChange={(e) => setNote(e.target.value)} />
-              <button className="btn btn--ghost btn--sm">רישום</button>
-            </form>
+      {car ? (
+        <Link href={`/dealer/inventory?car=${car.id}`} className="wa__car">
+          {car.photos[0] ? <img src={car.photos[0]} alt="" width={64} height={48} /> : <span className="wa__carph" aria-hidden>🚗</span>}
+          <span><b>{carTitle(car, makeHe)}</b><small className="muted">{car.target_price ? ils(car.target_price) : "מחיר לא נקבע"}{car.km ? ` · ${car.km.toLocaleString("he-IL")} ק״מ` : ""}{car.plate ? <> · <span dir="ltr">{car.plate}</span></> : null}</small></span>
+          <em>לתיק הרכב ←</em>
+        </Link>
+      ) : (
+        <div className="wa__car wa__car--none"><span className="muted small">פנייה כללית, בלי רכב מסוים.</span><button className="textlink small" onClick={() => setInfo(true)}>שיוך רכב</button></div>
+      )}
 
-            <h4>תשובה</h4>
-            <div className="chip-set">{sugg.map((s) => <button key={s.key} type="button" className="chip" onClick={() => setReply(s.text + (s.key === "visit" ? link : ""))}>{s.label}</button>)}
-              <button type="button" className="chip" disabled={ai.busy} onClick={async () => {
-                setAi({ busy: true });
-                const r = await dealerFetch("/api/dealer/leadreply", { leadId: l.id });
-                const d = await r.json().catch(() => ({}));
-                if (r.ok && d.text) { setReply(d.text); setAi({ msg: "✦ נכתב מהשיחה ומתיק הרכב. קראו לפני שליחה." }); } else setAi({ msg: d.error ?? "לא זמין כרגע" });
-              }}>{ai.busy ? "כותב…" : "✦ תשובה מותאמת"}</button>
-            </div>
-            {ai.msg && <p className="muted small">{ai.msg}</p>}
-            <textarea className="lead__reply" rows={4} maxLength={1000} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="בחרו תשובה מוכנה או כתבו" aria-label="תשובה ללקוח" />
-            <div className="lead__contact">
-              {l.phone && <a href={`https://wa.me/${intl(l.phone)}?text=${encodeURIComponent(reply)}`} target="_blank" rel="noreferrer" className={`btn btn--wa btn--sm ${reply ? "" : "is-disabled"}`} aria-disabled={!reply} onClick={(e) => { if (!reply) { e.preventDefault(); return; } sent(reply); }}>שליחה בוואטסאפ</a>}
-              {autoSend && <button className="btn btn--ghost btn--sm" disabled={!reply} onClick={() => sent(reply, true)}>שליחה ב{LEAD_CHANNEL_HE[ch]} (הדמיה)</button>}
-              <button className="btn btn--ghost btn--sm" disabled={!reply} onClick={() => navigator.clipboard?.writeText(reply)}>העתקה</button>
-              {l.phone && <a href={`tel:${l.phone}`} className="btn btn--ghost btn--sm" onClick={() => log("call", "התקשרתי", l.status === "new" ? { status: "contacted" } : {})}>📞 התקשרות</a>}
-            </div>
-            <p className="muted small">התשובות מבוססות רק על פרטי הרכב שבתיק. בוואטסאפ ההודעה נפתחת אצלכם לשליחה; המערכת לא שולחת בשמכם.</p>
-          </div>
-
-          <div className="lead__col lead__col--side">
-            <label className="field"><span>סטטוס</span>
-              <select value={l.status} onChange={(e) => { const s = e.target.value as LeadStatus; log("status", LEAD_STATUS_HE[s], { status: s, ...(s === "won" || s === "lost" ? { follow_up_at: null } : {}) }); }}>
-                {STATUSES.map((s) => <option key={s} value={s}>{LEAD_STATUS_HE[s]}</option>)}
-              </select>
-            </label>
-            {OPEN.includes(l.status) && (
-              <div className={`lead__follow ${overdue ? "is-due" : ""}`}>
-                <span>{l.follow_up_at ? `תזכורת: ${when(l.follow_up_at)}` : "תזכורת לחזור:"}</span>
-                <div>
-                  <button onClick={() => patch({ follow_up_at: inDays(1) })}>מחר</button>
-                  <button onClick={() => patch({ follow_up_at: inDays(3) })}>3 ימים</button>
-                  <button onClick={() => patch({ follow_up_at: inDays(7) })}>שבוע</button>
+      <div className="wa__body">
+        <div className="wa__msgs" role="log" aria-label="היסטוריית השיחה">
+          {ev.length === 0 && <p className="wa__sys">עוד אין הודעות. כתבו ללקוח או רשמו שיחה.</p>}
+          {ev.map((e, i) => {
+            const d = new Date(e.at).toDateString();
+            const sep = d !== lastDay ? <p className="wa__day" key={`d${i}`}><span>{dayLabel(e.at)}</span></p> : null;
+            lastDay = d;
+            const t = new Date(e.at).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
+            if (e.kind === "in" || e.kind === "out") {
+              return [sep, (
+                <div key={i} className={`wa__msg wa__msg--${e.kind}`}>
+                  <p>{e.text || "—"}</p>
+                  <small>{e.simulated ? "הדמיה · " : ""}{t}{e.kind === "out" ? " ✓" : ""}</small>
                 </div>
-              </div>
+              )];
+            }
+            return [sep, <p key={i} className={`wa__sys wa__sys--${e.kind}`}><span>{e.kind === "call" ? "📞 " : e.kind === "meeting" ? "📅 " : e.kind === "note" ? "📝 " : ""}{EVENT_HE[e.kind]}{e.text ? `: ${e.text}` : ""} · {t}</span></p>];
+          })}
+          <div ref={bottom} />
+        </div>
+
+        <div className="wa__compose">
+          <div className="wa__sugg">
+            {sugg.map((s) => <button key={s.key} type="button" className="chip" onClick={() => setReply(s.text + (s.key === "visit" ? link : ""))}>{s.label}</button>)}
+            <button type="button" className="chip" disabled={ai.busy} onClick={async () => {
+              setAi({ busy: true });
+              const r = await dealerFetch("/api/dealer/leadreply", { leadId: l.id });
+              const d = await r.json().catch(() => ({}));
+              if (r.ok && d.text) { setReply(d.text); setAi({ msg: "✦ נכתב מהשיחה ומתיק הרכב. קראו לפני שליחה." }); } else setAi({ msg: d.error ?? "לא זמין כרגע" });
+            }}>{ai.busy ? "כותב…" : "✦ תשובה מותאמת"}</button>
+          </div>
+          {ai.msg && <p className="muted small wa__aimsg">{ai.msg}</p>}
+          <div className="wa__input">
+            <textarea rows={Math.min(5, Math.max(1, reply.split("\n").reduce((s, ln) => s + Math.max(1, Math.ceil(ln.length / 34)), 0)))} maxLength={1000} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="הקלידו הודעה" aria-label="תשובה ללקוח" />
+            {l.phone ? (
+              <a href={`https://wa.me/${intl(l.phone)}?text=${encodeURIComponent(reply)}`} target="_blank" rel="noreferrer" className={`wa__send ${reply ? "" : "is-disabled"}`} aria-disabled={!reply} aria-label="שליחה בוואטסאפ"
+                onClick={(e) => { if (!reply) { e.preventDefault(); return; } sent(reply); }}>➤</a>
+            ) : (
+              <button className="wa__send" disabled={!reply} aria-label="רישום כהודעה שנשלחה" onClick={() => sent(reply)}>➤</button>
             )}
-            {OPEN.includes(l.status) && (
-              <div className="lead__meet">
-                <label className="field"><span>{l.meeting_at ? `פגישה: ${fmtAt(l.meeting_at)}` : "קביעת פגישה"}</span><input type="datetime-local" value={meet} onChange={(e) => setMeet(e.target.value)} /></label>
-                <button className="btn btn--ghost btn--sm" onClick={() => { const at = new Date(meet).toISOString(); log("meeting", `נקבעה פגישה ל־${fmtAt(at)}`, { status: "meeting", meeting_at: at, follow_up_at: at }); }}>{l.meeting_at ? "שינוי מועד" : "קביעה"}</button>
-                {l.meeting_at && <button className="textlink small" onClick={() => log("meeting", "הפגישה בוטלה", { meeting_at: null, status: "contacted" })}>ביטול</button>}
-              </div>
-            )}
-            <div className="lead__interest">
-              <b>עניין משוער: {LEVEL_HE[interest.level]} ({interest.score})</b>
-              {interest.why.length > 0 && <ul>{interest.why.map((w) => <li key={w}>{w}</li>)}</ul>}
-              {intents(l).length > 0 && <p className="muted small">נושאים: {intents(l).map((i) => INTENT_HE[i]).join(", ")}</p>}
-              <p className="muted small">הערכה לפי מה שנרשם בשיחה, לא תחזית.</p>
-            </div>
-            <label className="field"><span>רכב</span>
-              <select value={l.car_id ?? ""} onChange={(e) => patch({ car_id: e.target.value || null })}>
-                <option value="">כללי</option>
-                {[...stock, ...(car && !stock.includes(car) ? [car] : [])].map((c) => <option key={c.id} value={c.id}>{carTitle(c, makeHe)}</option>)}
-              </select>
-            </label>
-            <label className="field"><span>מקור</span>
-              <select value={ch} onChange={(e) => patch({ channel: e.target.value as LeadChannel })}>{CHANNEL_KEYS.map((k) => <option key={k} value={k}>{LEAD_CHANNEL_HE[k]}</option>)}</select>
-            </label>
-            {car && <p className="small"><Link href={`/dealer/inventory?car=${car.id}`} className="textlink">לתיק הרכב</Link> · <Link href={`/dealer/publish?car=${car.id}`} className="textlink">מרכז פרסום</Link></p>}
-            {alts.length > 0 && (
-              <div className="lead__alts">
-                <b>רכבים חלופיים מהמלאי</b>
-                <ul>{alts.map((a) => <li key={a.id}>{carTitle(a, makeHe)} <span className="muted">{a.target_price ? ils(a.target_price) : ""}</span></li>)}</ul>
-              </div>
-            )}
-            <input className="lead__notes" aria-label="הערות קבועות" placeholder="הערות קבועות (למשל: מגיע עם מכונאי)" defaultValue={l.notes ?? ""} maxLength={2000} onBlur={(e) => e.target.value !== (l.notes ?? "") && patch({ notes: e.target.value || null })} />
+          </div>
+          <div className="wa__more">
+            {autoSend && <button className="textlink small" disabled={!reply} onClick={() => sent(reply, true)}>שליחה ב{LEAD_CHANNEL_HE[ch]} (הדמיה)</button>}
+            <button className="textlink small" disabled={!reply} onClick={() => navigator.clipboard?.writeText(reply)}>העתקה</button>
+            <span className="muted small">{l.phone ? "השליחה פותחת את וואטסאפ אצלכם; המערכת לא שולחת בשמכם." : "אין טלפון: ההודעה נרשמת בהיסטוריה בלבד."}</span>
           </div>
         </div>
+      </div>
+
+      {info && (
+        <aside className="wa__info" aria-label="פרטי הליד">
+          <div className="wa__infohead"><Avatar name={l.name} big /><b>{l.name}</b>{l.phone && <span dir="ltr" className="muted">{l.phone}</span>}<button className="wa__icon wa__close" onClick={() => setInfo(false)} aria-label="סגירה">✕</button></div>
+          <label className="field"><span>סטטוס</span>
+            <select value={l.status} onChange={(e) => { const s = e.target.value as LeadStatus; log("status", LEAD_STATUS_HE[s], { status: s, ...(s === "won" || s === "lost" ? { follow_up_at: null } : {}) }); }}>
+              {STATUSES.map((s) => <option key={s} value={s}>{LEAD_STATUS_HE[s]}</option>)}
+            </select>
+          </label>
+          {OPEN.includes(l.status) && (
+            <div className={`lead__follow ${overdue ? "is-due" : ""}`}>
+              <span>{l.follow_up_at ? `תזכורת: ${when(l.follow_up_at)}` : "תזכורת לחזור:"}</span>
+              <div>
+                <button onClick={() => patch({ follow_up_at: inDays(1) })}>מחר</button>
+                <button onClick={() => patch({ follow_up_at: inDays(3) })}>3 ימים</button>
+                <button onClick={() => patch({ follow_up_at: inDays(7) })}>שבוע</button>
+              </div>
+            </div>
+          )}
+          {OPEN.includes(l.status) && (
+            <div className="lead__meet">
+              <label className="field"><span>{l.meeting_at ? `פגישה: ${fmtAt(l.meeting_at)}` : "קביעת פגישה"}</span><input type="datetime-local" value={meet} onChange={(e) => setMeet(e.target.value)} /></label>
+              <button className="btn btn--ghost btn--sm" onClick={() => { const at = new Date(meet).toISOString(); log("meeting", `נקבעה פגישה ל־${fmtAt(at)}`, { status: "meeting", meeting_at: at, follow_up_at: at }); }}>{l.meeting_at ? "שינוי מועד" : "קביעה"}</button>
+              {l.meeting_at && <button className="textlink small" onClick={() => log("meeting", "הפגישה בוטלה", { meeting_at: null, status: "contacted" })}>ביטול</button>}
+            </div>
+          )}
+          <div className="lead__interest">
+            <b>עניין משוער: {LEVEL_HE[interest.level]} ({interest.score})</b>
+            {interest.why.length > 0 && <ul>{interest.why.map((w) => <li key={w}>{w}</li>)}</ul>}
+            {intents(l).length > 0 && <p className="muted small">נושאים: {intents(l).map((i) => INTENT_HE[i]).join(", ")}</p>}
+            <p className="muted small">הערכה לפי מה שנרשם בשיחה, לא תחזית.</p>
+          </div>
+          <form className="lead__log" onSubmit={(e) => { e.preventDefault(); if (!note.trim() && noteKind !== "call") return; log(noteKind, note.trim(), noteKind === "call" && l.status === "new" ? { status: "contacted" } : {}); setNote(""); }}>
+            <select aria-label="סוג רישום" value={noteKind} onChange={(e) => setNoteKind(e.target.value as LeadEventKind)}>
+              <option value="note">הערה</option><option value="call">שיחה שהתקיימה</option><option value="in">הלקוח כתב</option><option value="out">כתבתי ללקוח</option>
+            </select>
+            <input aria-label="תוכן" maxLength={500} placeholder={noteKind === "call" ? "על מה דיברתם" : "מה נאמר"} value={note} onChange={(e) => setNote(e.target.value)} />
+            <button className="btn btn--ghost btn--sm">רישום</button>
+          </form>
+          <label className="field"><span>רכב</span>
+            <select value={l.car_id ?? ""} onChange={(e) => patch({ car_id: e.target.value || null })}>
+              <option value="">כללי</option>
+              {[...stock, ...(car && !stock.includes(car) ? [car] : [])].map((c) => <option key={c.id} value={c.id}>{carTitle(c, makeHe)}</option>)}
+            </select>
+          </label>
+          <label className="field"><span>מקור</span>
+            <select value={ch} onChange={(e) => patch({ channel: e.target.value as LeadChannel })}>{CHANNEL_KEYS.map((k) => <option key={k} value={k}>{LEAD_CHANNEL_HE[k]}</option>)}</select>
+          </label>
+          {car && <p className="small"><Link href={`/dealer/inventory?car=${car.id}`} className="textlink">לתיק הרכב</Link> · <Link href={`/dealer/publish?car=${car.id}`} className="textlink">מרכז פרסום</Link></p>}
+          {alts.length > 0 && (
+            <div className="lead__alts">
+              <b>רכבים חלופיים מהמלאי</b>
+              <ul>{alts.map((a) => <li key={a.id}>{carTitle(a, makeHe)} <span className="muted">{a.target_price ? ils(a.target_price) : ""}</span></li>)}</ul>
+            </div>
+          )}
+          <input className="lead__notes" aria-label="הערות קבועות" placeholder="הערות קבועות (למשל: מגיע עם מכונאי)" defaultValue={l.notes ?? ""} maxLength={2000} onBlur={(e) => e.target.value !== (l.notes ?? "") && patch({ notes: e.target.value || null })} />
+        </aside>
       )}
-    </article>
+    </div>
   );
 }
