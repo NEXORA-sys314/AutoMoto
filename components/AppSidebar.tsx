@@ -11,15 +11,20 @@ const P = {
   stock: "M12 2 2 7l10 5 10-5zM2 17l10 5 10-5M2 12l10 5 10-5",
   leads: "M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z",
   fold: "M15 6l-6 6 6 6",
+  market: "M3 3v18h18M7 15l4-4 3 3 6-7",
+  tracked: "M6 3h12v18l-6-4-6 4z",
+  biz: "M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6",
   user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8z",
 };
 
 /** After sign-in, the work pages use one navigation: this fixed sidebar on the right (the top bar steps aside). */
 export const APP_LINKS = [
   { href: "/dealer", label: "ציד עסקאות", icon: P.hunt },
-  { href: "/dealer/calculator", label: "מחשבון ושווי שוק", icon: P.calc },
-  { href: "/dealer/inventory", label: "מלאי", icon: P.stock },
-  { href: "/dealer/leads", label: "לידים", icon: P.leads },
+  { href: "/dealer/market", label: "סקירת שוק", icon: P.market },
+  { href: "/dealer/tracked", label: "עסקאות במעקב", icon: P.tracked },
+  { href: "/dealer/inventory", label: "ניהול מלאי והכנה", icon: P.stock },
+  { href: "/dealer/leads", label: "ניהול לידים", icon: P.leads },
+  { href: "/dealer/business", label: "העסק שלי", icon: P.biz },
 ];
 
 const MINI_KEY = "automoto:side-mini";
@@ -61,7 +66,7 @@ export default function AppSidebar({ name }: { name: string }) {
         ))}
       </nav>
       <Link href="/account" className={`side__me ${path === "/account" ? "on" : ""}`} aria-current={path === "/account" ? "page" : undefined}>
-        <span className="header__avatar">{name.slice(0, 1)}</span><span className="side__label">{name}<small>האזור האישי</small></span>
+        <span className="header__avatar">{name.slice(0, 1)}</span><span className="side__label">{name}<small>פרופיל אישי</small></span>
       </Link>
     </aside>
   );

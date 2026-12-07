@@ -1,13 +1,13 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
-import { CAR_STATUS_HE, carProfit, carTitle, prepCost, type CarStatus, type DealerCar, type PrepTask } from "@/lib/dealerTypes";
+import { CAR_STATUS_HE, STOCK_STATUSES, carProfit, carTitle, prepCost, type CarStatus, type DealerCar, type PrepTask } from "@/lib/dealerTypes";
 import { demoCars, seedDemo } from "@/lib/demoSeed";
 import { ils, kmFmt, makeHe } from "@/lib/i18n";
 import CarEditor from "./CarEditor";
 import type { Dealer } from "./useDealer";
 
-const COLS: CarStatus[] = ["prep", "ready", "published", "sold"];
+const COLS: CarStatus[] = STOCK_STATUSES;
 
 
 /** Step 4: cars the dealer bought, what each still needs, a plan for tomorrow, and the real profit at the end. */
@@ -22,7 +22,7 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
   const load = useCallback(async () => {
     if (!sb) return;
     if (dealer.is_demo) await seedDemo(sb);
-    const { data, error } = await sb.from("automoto_dealer_cars").select("*").order("created_at", { ascending: false });
+    const { data, error } = await sb.from("automoto_dealer_cars").select("*").neq("status", "tracking").order("created_at", { ascending: false });
     if (error) { setErr("הטעינה נכשלה"); return; }
     setCars((data ?? []) as DealerCar[]);
     const { data: leads } = await sb.from("automoto_leads").select("car_id").not("car_id", "is", null);
@@ -96,7 +96,7 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
     <div className="inv">
       <div className="hunt__bar">
         <div>
-          <h1>מלאי והכנה</h1>
+          <h1>ניהול מלאי והכנה</h1>
           <p className="muted">כל רכב שקניתם: מה הוא עוד צריך, כמה השקעתם וכמה תרוויחו.</p>
         </div>
         <div className="hunt__sort">

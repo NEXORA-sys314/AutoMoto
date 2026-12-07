@@ -2,8 +2,20 @@
 
 export interface PrepTask { id: string; key: string; label: string; cost: number; done: boolean }
 
-export type CarStatus = "prep" | "ready" | "published" | "sold";
-export const CAR_STATUS_HE: Record<CarStatus, string> = { prep: "בהכנה", ready: "מוכן לפרסום", published: "מפורסם", sold: "נמכר" };
+/** One car file from first interest to sale. "tracking" files are deals under consideration, not stock. */
+export type CarStatus = "tracking" | "bought" | "prep" | "ready" | "published" | "sold";
+export const CAR_STATUS_HE: Record<CarStatus, string> = { tracking: "במעקב", bought: "נרכש", prep: "בהכנה והשבחה", ready: "מוכן לפרסום", published: "מפורסם", sold: "נמכר" };
+/** The inventory board's stages (everything after the purchase). */
+export const STOCK_STATUSES: CarStatus[] = ["bought", "prep", "ready", "published", "sold"];
+
+/** The ad as it was when the car was first tracked, and the deal-hunt figures at that moment. */
+export interface CarSource {
+  title?: string; price: number; estimate?: number; net?: number; roi?: number; pct?: number; prep?: number;
+  url?: string; imageUrl?: string; seenAt?: string; sellerType?: string; previousPrice?: number;
+  comparables?: number; speed?: string; medianDaysListed?: number | null; suspicious?: boolean;
+  /** A demo sample listing (no public page). */
+  sample?: boolean; trackedAt: string;
+}
 
 export interface DealerCar {
   id: string; listing_id?: string | null;
@@ -13,6 +25,11 @@ export interface DealerCar {
   bought_price?: number | null; bought_at?: string | null; target_price?: number | null; planned_profit?: number | null;
   status: CarStatus; tasks: PrepTask[];
   sold_price?: number | null; sold_at?: string | null; notes?: string | null; public_id?: string | null;
+  source?: CarSource | null; analysis?: Record<string, unknown> | null;
+  /** Values set for this deal only, over the business defaults. */
+  overrides?: Record<string, unknown>;
+  /** The assumptions the deal was calculated with, frozen when it closes. */
+  assumptions?: Record<string, unknown> | null;
   created_at: string; updated_at: string;
 }
 

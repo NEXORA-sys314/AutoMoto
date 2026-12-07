@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Logo, Menu, X } from "./Icons";
 import { useAccount } from "./useAccount";
-import AppSidebar from "./AppSidebar";
+import AppSidebar, { APP_LINKS } from "./AppSidebar";
 
 // The site leads with the dealer tools; buyer pages are linked from the footer ("לקונים").
 const LINKS: { href: string; label: string; badge?: string; accent?: boolean }[] = [
@@ -42,8 +42,9 @@ export default function Header({ solid = false }: { solid?: boolean }) {
   const path = usePathname();
   const current = (l: { href: string }) => (path === l.href ? "page" : undefined);
   const app = !!account && APP_PAGES.test(path ?? "");
-  // Signed in, market prices live inside the calculator ("מחשבון ושווי שוק").
-  const links = account ? LINKS.filter((l) => l.href !== "/market") : LINKS;
+  // Signed in: the work menu (as in the sidebar); the bar shows its first items, the phone menu all of them.
+  const links: { href: string; label: string; badge?: string }[] = account ? APP_LINKS.slice(0, 4) : LINKS;
+  const mobileLinks: { href: string; label: string }[] = account ? APP_LINKS : LINKS;
   useEffect(() => {
     document.documentElement.classList.toggle("has-side", app);
     return () => document.documentElement.classList.remove("has-side");
@@ -81,8 +82,8 @@ export default function Header({ solid = false }: { solid?: boolean }) {
       </div>
       {open && (
         <nav className="mobile-nav" aria-label="ניווט נייד" onClick={() => setOpen(false)}>
-          {links.map((l) => <Link key={l.label} href={l.href} aria-current={current(l)}>{l.label}</Link>)}
-          {account ? <Link href="/account">החשבון שלי</Link> : <Link href="/login">התחברות / הרשמה</Link>}
+          {mobileLinks.map((l) => <Link key={l.label} href={l.href} aria-current={current(l)}>{l.label}</Link>)}
+          {account ? <Link href="/account">פרופיל אישי</Link> : <Link href="/login">התחברות / הרשמה</Link>}
           <Link href="/buyers" className="mobile-nav__minor">לקונים: חיפוש רכב לעצמכם</Link>
         </nav>
       )}

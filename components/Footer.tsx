@@ -21,9 +21,9 @@ export default function Footer() {
             <h4>לסוחרים</h4>
             <ul>
               <li><Link href="/dealer">ציד עסקאות</Link></li>
-              <li><Link href="/dealer/calculator">מחשבון ושווי שוק</Link></li>
-              <li><Link href="/dealer/inventory">מלאי והכנה</Link></li>
-              <li><Link href="/dealer/leads">לידים</Link></li>
+              <li><Link href="/dealer/market">סקירת שוק</Link></li>
+              <li><Link href="/dealer/inventory">ניהול מלאי והכנה</Link></li>
+              <li><Link href="/dealer/leads">ניהול לידים</Link></li>
               <li><Link href="/login?mode=register&role=dealer&demo=1">צפייה בהדמיה</Link></li>
             </ul>
           </div>

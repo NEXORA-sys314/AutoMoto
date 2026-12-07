@@ -7,6 +7,7 @@ import { REGION_HE, ils, kmFmt, makeHe } from "@/lib/i18n";
 import { canonKey } from "@/lib/carNames";
 import type { Region } from "@/lib/types";
 import { dealerFetch } from "./useDealer";
+import { trackDeal, trackedIds } from "./track";
 
 interface Item {
   id: string; title: string; make: string; model: string; year: number; km: number; hand?: number; price: number;
@@ -62,6 +63,17 @@ export default function DealHunt({ index, compact = false, demo = false }: { ind
   useEffect(() => { chatEnd.current?.scrollIntoView({ block: "nearest" }); }, [chat]);
   // Demo: a card whose photo fails to load is dropped, so the feed stays presentable.
   const [broken, setBroken] = useState<Set<string>>(new Set());
+  // Listings the dealer already opened a car file for (listing id → file id).
+  const [tracked, setTracked] = useState<Map<string, string>>(new Map());
+  const [tracking, setTracking] = useState("");
+  useEffect(() => { trackedIds().then(setTracked); }, []);
+  async function track(it: Item) {
+    setTracking(it.id);
+    const id = await trackDeal(it);
+    setTracking("");
+    if (id) setTracked((m) => new Map(m).set(it.id, id));
+    else setErr("ההוספה למעקב נכשלה");
+  }
   const dropBroken = (id: string) => demo && setBroken((b) => new Set(b).add(id));
   const lastVisit = useRef<number>(0);
   const sortedMakes = useMemo(() => Object.keys(index).sort((a, b) => makeHe(a).localeCompare(makeHe(b), "he")), [index]);
@@ -302,6 +314,9 @@ export default function DealHunt({ index, compact = false, demo = false }: { ind
                 </div>
                 <div className="hunt-card__actions">
                   <Link href={`/dealer/calculator?id=${encodeURIComponent(it.id)}`} className="btn btn--primary btn--sm">חישוב עסקה</Link>
+                  {tracked.has(it.id)
+                    ? <Link href="/dealer/tracked" className="btn btn--ghost btn--sm hunt-card__tracked">✓ במעקב</Link>
+                    : <button type="button" className="btn btn--ghost btn--sm" onClick={() => track(it)} disabled={tracking === it.id}>{tracking === it.id ? "מוסיף…" : "+ למעקב"}</button>}
                   <a href={it.sample ? `/dealer/ad/${encodeURIComponent(it.id)}` : it.sourceUrl ?? `/car/${it.id}`} target="_blank" rel="noreferrer" className="btn btn--ghost btn--sm">למודעה</a>
                 </div>
               </article>

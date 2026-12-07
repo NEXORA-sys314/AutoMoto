@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 
-/** Default: Claude Haiku 5.5 - fast and very cheap for chat. Override with CLAUDE_MODEL. */
-export const MODEL = process.env.CLAUDE_MODEL || "claude-haiku-5-5";
+/** Default: Claude Sonnet 5.5 - strong at tool use and reading photos, for the dealer assistant. Override with CLAUDE_MODEL. */
+export const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
 
 /** Models that accept server-side refusal fallbacks (Haiku does not). */
 const FALLBACK_MODELS = ["claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"];

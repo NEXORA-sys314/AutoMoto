@@ -90,7 +90,8 @@ export async function seedDemo(sb: SupabaseClient): Promise<boolean> {
   const { data: u } = await sb.auth.getUser();
   if (!u.user || u.user.user_metadata?.demo_seeded) return false;
   const [c, l] = await Promise.all([
-    sb.from("automoto_dealer_cars").select("id", { count: "exact", head: true }),
+    // Deals in tracking aren't stock: a demo that tracked a car first still gets its sample inventory.
+    sb.from("automoto_dealer_cars").select("id", { count: "exact", head: true }).neq("status", "tracking"),
     sb.from("automoto_leads").select("id", { count: "exact", head: true }),
   ]);
   if ((c.count ?? 0) > 0 || (l.count ?? 0) > 0) { await sb.auth.updateUser({ data: { demo_seeded: true } }); return false; }

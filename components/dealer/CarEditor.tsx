@@ -30,7 +30,7 @@ function NewCar({ onSaved }: { onSaved: () => void }) {
       e.preventDefault();
       const { error } = await supabase()!.from("automoto_dealer_cars").insert({
         make: f.make, model: f.model.trim(), year: n(f.year), km: n(f.km), plate: f.plate.trim() || null,
-        bought_price: n(f.bought), target_price: n(f.target), status: "prep", tasks: [],
+        bought_price: n(f.bought), target_price: n(f.target), status: "bought", bought_at: new Date().toISOString().slice(0, 10), tasks: [],
       });
       if (error) return setErr("השמירה נכשלה. בדקו את הפרטים.");
       onSaved();
@@ -135,6 +135,7 @@ export default function CarEditor({ car, dealer, leads, onClose, onSaved, onPatc
 
         {/* Next step */}
         <div className="editor__actions">
+          {car.status === "bought" && <button className="btn btn--primary btn--sm" onClick={() => onPatch({ status: "prep" })}>התחלת הכנה</button>}
           {car.status === "prep" && <button className="btn btn--primary btn--sm" onClick={() => onPatch({ status: "ready" })}>✓ הרכב מוכן</button>}
           {car.status === "ready" && <button className="btn btn--ghost btn--sm" onClick={() => onPatch({ status: "prep" })}>חזרה להכנה</button>}
           {car.status === "published" && car.public_id && !dealer.is_demo && <Link href={`/car/${car.public_id}`} target="_blank" className="btn btn--ghost btn--sm">צפייה במודעה</Link>}

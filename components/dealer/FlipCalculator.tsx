@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { COST_PRESETS, SPEED_HE, computeFlip, defaultProfit, itemTotal, type CostItem, type Liquidity } from "@/lib/flip";
 import { ils, kmFmt, makeHe } from "@/lib/i18n";
 import { useRouter } from "next/navigation";
+import { logAction } from "@/lib/actions";
 import { supabase } from "@/lib/supabaseBrowser";
 import { newTaskId } from "@/lib/dealerTypes";
 import { dealerFetch } from "./useDealer";
@@ -54,14 +55,24 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
     const d = state.d;
     if (!d) return;
     setBuying(true);
-    const { data, error } = await supabase()!.from("automoto_dealer_cars").insert({
+    const sb = supabase()!;
+    const row = {
       listing_id: d.listing?.id ?? null, make: d.car.make, model: d.car.model, year: d.car.year,
       km: d.listing?.km || d.car.km || null, hand: d.listing?.hand ?? d.car.hand ?? null, city: d.listing?.city ?? null,
-      bought_price: ask || res.maxBuy, target_price: sale, planned_profit: profit, status: "prep",
+      bought_price: ask || res.maxBuy, bought_at: new Date().toISOString().slice(0, 10), target_price: sale, planned_profit: profit, status: "bought",
       tasks: items.map((c) => ({ id: newTaskId(), key: c.key, label: c.unit && (c.qty ?? 1) > 1 ? `${c.label} (${c.qty})` : c.label, cost: itemTotal(c), done: false })),
-    }).select("id").single();
+      assumptions: { sale, profit, ask, maxBuy: res.maxBuy, costs: res.costs, basis: d.value.basis, at: new Date().toISOString() },
+    };
+    // A deal already tracked keeps its file: the purchase continues it instead of opening a new one.
+    const { data: have } = d.listing?.id
+      ? await sb.from("automoto_dealer_cars").select("id").eq("listing_id", d.listing.id).eq("status", "tracking").limit(1)
+      : { data: null };
+    const { data, error } = have?.[0]
+      ? await sb.from("automoto_dealer_cars").update({ ...row, updated_at: new Date().toISOString() }).eq("id", have[0].id).select("id").single()
+      : await sb.from("automoto_dealer_cars").insert(row).select("id").single();
     setBuying(false);
-    if (error) return setState({ ...state, kind: "err", msg: "ההוספה למלאי נכשלה" });
+    if (error || !data) return setState({ ...state, kind: "err", msg: "ההוספה למלאי נכשלה" });
+    await logAction(sb, "deal.buy", { type: "car", id: data.id }, { price: row.bought_price, from: "calculator" });
     router.push(`/dealer/inventory?car=${data.id}`);
   }
   const saveAmount = (key: string, amount: number) => {
@@ -257,7 +268,7 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
   );
 }
 
-function MarketOverview({ m }: { m: MarketView }) {
+export function MarketOverview({ m }: { m: MarketView }) {
   const top = Math.max(...m.bestMakes.map((x) => x.avgDiscountPct), 1);
   return (
     <div className="flip__overview intel--light">
