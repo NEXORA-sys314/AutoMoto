@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
 import { logAction } from "@/lib/actions";
 import { seedDemo } from "@/lib/demoSeed";
-import { businessStats, emptySettings, monthlyFixed, overheadPerCar, PREP_LEVEL_HE, type BusinessSettings, type FixedCost } from "@/lib/business";
+import { businessStats, emptySettings, monthlyFixed, overheadPerCar, PREP_LEVEL_HE, SYSTEM_DEFAULTS, type BusinessSettings, type FixedCost } from "@/lib/business";
+import type { Region } from "@/lib/types";
 import type { DealerCar } from "@/lib/dealerTypes";
-import { ils } from "@/lib/i18n";
+import { REGION_HE, ils, makeHe } from "@/lib/i18n";
 import type { Dealer } from "./useDealer";
 
 const num = (v: string) => { const x = parseInt(v.replace(/[^\d]/g, ""), 10); return Number.isFinite(x) ? x : 0; };
@@ -45,7 +46,7 @@ export default function Business({ dealer }: { dealer: Dealer }) {
     if (!sb) return;
     setState("saving");
     const { data: u } = await sb.auth.getUser();
-    const row = { user_id: u.user?.id, fixed_costs: s.fixed_costs.filter((c) => c.label.trim()), monthly_sales: s.monthly_sales, target_profit: s.target_profit, target_days: s.target_days, prep_level: s.prep_level, updated_at: new Date().toISOString() };
+    const row = { user_id: u.user?.id, fixed_costs: s.fixed_costs.filter((c) => c.label.trim()), monthly_sales: s.monthly_sales, target_profit: s.target_profit, target_days: s.target_days, prep_level: s.prep_level, finance_rate: s.finance_rate, daily_cost: s.daily_cost, buy_box: s.buy_box, updated_at: new Date().toISOString() };
     const { error } = await sb.from("automoto_business").upsert(row);
     if (error) return setState("err");
     await logAction(sb, "business.settings", { type: "business", id: row.user_id ?? "" }, { fixed: monthlyFixed(s), monthly_sales: s.monthly_sales });
@@ -113,7 +114,23 @@ export default function Business({ dealer }: { dealer: Dealer }) {
               {Object.entries(PREP_LEVEL_HE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select></label>
         </div>
-        <p className="muted small">העדפות הרכישה (תקציב, יצרנים, דגמים, שנתונים ואזורים) נשמרות מ<Link href="/dealer" className="textlink">ציד העסקאות</Link>.</p>
+        <h3 className="biz__sub">עלויות זמן</h3>
+        <p className="muted small">כל יום שרכב עומד עולה כסף. המחשבון מוסיף את העלויות האלה לפי מספר הימים עד המכירה.</p>
+        <div className="biz__grid">
+          <label className="field"><span>ריבית מימון שנתית (%)</span>
+            <input className="input num" inputMode="decimal" value={s.finance_rate !== null ? String(+(s.finance_rate * 100).toFixed(2)) : ""} placeholder={`ברירת מחדל ${SYSTEM_DEFAULTS.finance_rate * 100}`} onChange={(e) => { const x = parseFloat(e.target.value.replace(/[^\d.]/g, "")); edit({ finance_rate: Number.isFinite(x) ? Math.min(x, 100) / 100 : null }); }} />
+            <small className="muted">על הכסף ששקוע ברכב (הלוואה או הון עצמי)</small></label>
+          <label className="field"><span>עלות החזקה ליום (₪)</span>
+            <input className="input num" inputMode="numeric" value={s.daily_cost ?? ""} placeholder="למשל 30" onChange={(e) => edit({ daily_cost: e.target.value.trim() === "" ? null : num(e.target.value) })} />
+            <small className="muted">חניה, ביטוח, ירידת ערך בזמן ההמתנה</small></label>
+        </div>
+        <p className="muted small">שדה שנשאר ריק משתמש בברירת המחדל של המערכת: רווח {ils(SYSTEM_DEFAULTS.target_profit)}, {SYSTEM_DEFAULTS.target_days} ימים, ריבית {SYSTEM_DEFAULTS.finance_rate * 100}%.</p>
+      </section>
+
+      <section className="biz__block">
+        <h2>העדפות רכישה</h2>
+        <BoxView box={s.buy_box} onClear={() => edit({ buy_box: {} })} />
+        <p className="muted small">העדפות הרכישה (תקציב, יצרנים, דגמים, שנתונים, קילומטראז׳ ואזורים) נקבעות ונשמרות מ<Link href="/dealer" className="textlink">ציד העסקאות</Link>, וכל חיפוש חדש מתחיל מהן.</p>
       </section>
 
       <div className="biz__save">
@@ -121,6 +138,28 @@ export default function Business({ dealer }: { dealer: Dealer }) {
         {state === "saved" && <span className="form-msg">נשמר ✓</span>}
         {state === "err" && <span className="form-msg form-msg--err" role="alert">השמירה נכשלה</span>}
       </div>
+    </div>
+  );
+}
+
+type Box = { maxPrice?: number; minYear?: number; maxYear?: number; maxKm?: number; makes?: string[]; models?: string[]; regions?: Region[]; privateOnly?: boolean; minGapPct?: number; minSell?: number };
+function BoxView({ box, onClear }: { box: Record<string, unknown>; onClear: () => void }) {
+  const b = box as Box;
+  const rows: [string, string][] = [];
+  if (b.maxPrice) rows.push(["תקציב", `עד ${ils(b.maxPrice)}`]);
+  if (b.minYear || b.maxYear) rows.push(["שנתון", `${b.minYear ?? "…"}–${b.maxYear ?? "…"}`]);
+  if (b.maxKm) rows.push(["קילומטראז׳", `עד ${b.maxKm.toLocaleString("he-IL")} ק״מ`]);
+  if (b.makes?.length) rows.push(["יצרנים", b.makes.map(makeHe).join(", ")]);
+  if (b.models?.length) rows.push(["דגמים", `${b.models.length} דגמים`]);
+  if (b.regions?.length) rows.push(["אזורים", b.regions.map((r) => REGION_HE[r] ?? r).join(", ")]);
+  if (b.minGapPct) rows.push(["פער ממחיר השוק", `לפחות ${b.minGapPct}%`]);
+  if (b.minSell) rows.push(["סחירות", `לפחות ${b.minSell}`]);
+  if (b.privateOnly) rows.push(["מוכרים", "פרטיים בלבד"]);
+  if (!rows.length) return <p className="muted">עוד לא נשמרו העדפות. ציד העסקאות מציג כרגע את כל השוק.</p>;
+  return (
+    <div className="biz__box">
+      <dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <button type="button" className="btn btn--ghost btn--sm" onClick={onClear}>איפוס להצגת כל השוק</button>
     </div>
   );
 }

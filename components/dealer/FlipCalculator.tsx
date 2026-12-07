@@ -1,7 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { COST_PRESETS, SPEED_HE, computeFlip, defaultProfit, itemTotal, type CostItem, type Liquidity } from "@/lib/flip";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { COST_PRESETS, SPEED_HE, defaultProfit, itemTotal, type CostItem, type Liquidity } from "@/lib/flip";
+import { computeDeal, fourValues, scenarios, SCENARIO_HE } from "@/lib/dealMath";
+import { overheadPerCar, SYSTEM_DEFAULTS, type BusinessSettings } from "@/lib/business";
+import { loadBusiness } from "./businessClient";
 import { ils, kmFmt, makeHe } from "@/lib/i18n";
 import { useRouter } from "next/navigation";
 import { logAction } from "@/lib/actions";
@@ -47,11 +50,29 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
   const [sale, setSale] = useState(0);
   const [profit, setProfit] = useState(0);
   const [ask, setAsk] = useState(0);
+  // Business defaults (העסק שלי) and this deal's changes to them.
+  const [biz, setBiz] = useState<BusinessSettings | null>(null);
+  const [ov, setOv] = useState<Partial<Record<TimeKey, number>>>({});
+  const bizRef = useRef<BusinessSettings | null>(null);
+  bizRef.current = biz;
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
   const router = useRouter();
   const [buying, setBuying] = useState(false);
 
-  useEffect(() => { setRows(loadRows()); }, []);
+  useEffect(() => { setRows(loadRows()); const sb = supabase(); if (sb) loadBusiness(sb).then((b) => setBiz(b.settings)).catch(() => {}); }, []);
+  const defaults: Record<TimeKey, { v: number; src: "biz" | "sys" }> = {
+    days: biz?.target_days ? { v: biz.target_days, src: "biz" } : { v: SYSTEM_DEFAULTS.target_days, src: "sys" },
+    rate: biz?.finance_rate !== null && biz?.finance_rate !== undefined ? { v: biz.finance_rate, src: "biz" } : { v: SYSTEM_DEFAULTS.finance_rate, src: "sys" },
+    daily: biz?.daily_cost !== null && biz?.daily_cost !== undefined ? { v: biz.daily_cost, src: "biz" } : { v: SYSTEM_DEFAULTS.daily_cost, src: "sys" },
+    overhead: biz && overheadPerCar(biz) !== null ? { v: overheadPerCar(biz)!, src: "biz" } : { v: 0, src: "sys" },
+  };
+  const tv = (k: TimeKey) => ov[k] ?? defaults[k].v;
+  // Settings that arrive after the car: switch the untouched default profit to the business target.
+  useEffect(() => {
+    const rec = state.d?.value.recommended;
+    if (biz?.target_profit && rec && profit === defaultProfit(rec)) setProfit(biz.target_profit);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [biz]);
 
   // "I bought it": the car goes into the inventory with the price paid, the planned sale and the prep tasks.
   async function bought() {
@@ -62,9 +83,18 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
     const row = {
       listing_id: d.listing?.id ?? null, make: d.car.make, model: d.car.model, year: d.car.year,
       km: d.listing?.km || d.car.km || null, hand: d.listing?.hand ?? d.car.hand ?? null, city: d.listing?.city ?? null,
-      bought_price: ask || res.maxBuy, bought_at: new Date().toISOString().slice(0, 10), target_price: sale, planned_profit: profit, status: "bought",
+      bought_price: ask || res.maxBuy, bought_at: new Date().toISOString().slice(0, 10), target_price: sale, planned_profit: atBuy.afterOverhead, status: "bought",
       tasks: items.map((c) => ({ id: newTaskId(), key: c.key, label: c.unit && (c.qty ?? 1) > 1 ? `${c.label} (${c.qty})` : c.label, cost: itemTotal(c), done: false })),
-      assumptions: { sale, profit, ask, maxBuy: res.maxBuy, costs: res.costs, basis: d.value.basis, at: new Date().toISOString() },
+      // Everything the decision rested on, so the result can later be compared with what happened.
+      assumptions: {
+        sale, profit, ask, maxBuy: res.maxBuy, costs: res.costs, basis: d.value.basis, comparables: d.value.comparables,
+        days: tv("days"), financeRate: tv("rate"), dailyCost: tv("daily"), overhead: tv("overhead"),
+        sources: Object.fromEntries((Object.keys(defaults) as TimeKey[]).map((k) => [k, k in ov ? "deal" : defaults[k].src])),
+        finance: atBuy.finance, holding: atBuy.holding, direct: atBuy.direct, afterOverhead: atBuy.afterOverhead,
+        values: { normal: vals.normal, improved: vals.improved, quick: vals.quick, current: vals.current },
+        scenarios: scen.map((x) => ({ key: x.key, sale: x.sale, prep: x.prep, days: x.days, direct: x.direct, afterOverhead: x.afterOverhead })),
+        sell: d.sellIn ? true : undefined, at: new Date().toISOString(),
+      },
     };
     // A deal already tracked keeps its file: the purchase continues it instead of opening a new one.
     const { data: have } = d.listing?.id
@@ -85,7 +115,8 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
   function apply(d: FlipData) {
     setState({ kind: "ok", d });
     setSale(d.value.recommended);
-    setProfit(defaultProfit(d.value.recommended));
+    setProfit(bizRef.current?.target_profit || defaultProfit(d.value.recommended));
+    setOv({});
     setAsk(d.listing?.price ?? 0);
   }
 
@@ -102,12 +133,19 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
   useEffect(() => { if (listingId) run({ id: listingId }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [listingId]);
 
   const items = rows.filter((r) => r.on);
-  const res = computeFlip(sale, items, profit, ask || undefined);
+  const costs = items.reduce((t, c) => t + itemTotal(c), 0);
+  const base = { sale, prep: costs, days: tv("days"), financeRate: tv("rate"), dailyCost: tv("daily"), overhead: tv("overhead"), targetProfit: profit };
+  const maxBuy = computeDeal({ ...base, buy: 0 }).maxBuy;
+  const atBuy = computeDeal({ ...base, buy: ask || maxBuy });
+  const res = { costs, maxBuy, profitAtAsk: ask ? atBuy.afterOverhead : undefined, gapToAsk: ask ? Math.round(ask - maxBuy) : undefined };
   const d = state.d;
+  const vals = d ? fourValues(d.value) : fourValues({ estimate: 0, low: 0, high: 0, floor: 0 });
+  const scen = sale > 0 ? scenarios({ ...base, buy: ask || maxBuy }, vals) : [];
   const parts = sale > 0 ? [
     { k: "buy", label: "קנייה", v: res.maxBuy },
     { k: "cost", label: "הכנה", v: res.costs },
-    { k: "profit", label: "רווח", v: Math.max(0, sale - res.maxBuy - res.costs) },
+    ...(atBuy.timeCosts + tv("overhead") > 0 ? [{ k: "time", label: "זמן ותקורה", v: atBuy.timeCosts + tv("overhead") }] : []),
+    { k: "profit", label: "רווח", v: Math.max(0, atBuy.afterOverhead) },
   ] : [];
 
   return (
@@ -190,7 +228,7 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
                 <p>
                   {noRoom
                     ? <>גם במחיר הנמוך הסביר בשוק (<b className="num">{ils(floor)}</b>) לא נשאר הרווח שביקשתם. כדאי להוריד את יעד הרווח, לבדוק את מחיר המכירה או לוותר.</>
-                    : <>מתחת ל־<b className="num">{ils(floor)}</b> המחיר כבר חשוד: כך מוצעים רק רכבים עם תקלה, תאונה או מודעה לא אמינה. מעל <b className="num">{ils(res.maxBuy)}</b> לא נשאר רווח של <b className="num">{ils(profit)}</b> אחרי הכנה של <b className="num">{ils(res.costs)}</b> ומכירה ב־<b className="num">{ils(sale)}</b>.</>}
+                    : <>מתחת ל־<b className="num">{ils(floor)}</b> המחיר כבר חשוד: כך מוצעים רק רכבים עם תקלה, תאונה או מודעה לא אמינה. מעל <b className="num">{ils(res.maxBuy)}</b> לא נשאר רווח של <b className="num">{ils(profit)}</b> אחרי הכנה של <b className="num">{ils(res.costs)}</b>{atBuy.timeCosts + tv("overhead") > 0 && <>, עלויות זמן ותקורה של <b className="num">{ils(atBuy.timeCosts + tv("overhead"))}</b></>} ומכירה ב־<b className="num">{ils(sale)}</b>.</>}
                 </p>
                 {ask > 0 && (suspicious
                   ? <p className="flip__ask">⚠ מחיר חשוד: {ils(ask)} נמוך מהמחיר הסביר בשוק. לבדוק היטב לפני קנייה (בדיקה במכון, היסטוריית טיפולים ותאונות).</p>
@@ -226,7 +264,18 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
             <section className="flip__box">
               <h3>מחיר מכירה צפוי</h3>
               <label className="field"><span>תמכרו ב־ (₪)</span><input inputMode="numeric" value={numFmt(sale)} onChange={(e) => setSale(n(e.target.value))} /></label>
-              <p className="muted">הצענו מחיר מושך, מעט מתחת לשווי השוק ({ils(d.value.estimate)}), כדי שהרכב יימכר מהר.</p>
+              <p className="muted">הצענו מחיר מושך, מעט מתחת לשווי השוק ({ils(d.value.estimate)}), כדי שהרכב יימכר מהר. אפשר לבחור אחד מהשווים:</p>
+              <div className="vals" role="group" aria-label="ארבעה ערכים לרכב">
+                {([["quick", "מכירה מהירה"], ["normal", "שווי תקין"], ["improved", "אחרי השבחה"], ["current", "שווי נוכחי"]] as const).map(([k, label]) => {
+                  const v = vals[k];
+                  return (
+                    <button type="button" key={k} className={`vals__item ${v !== null && sale === v ? "on" : ""}`} disabled={v === null} onClick={() => v !== null && setSale(v)} title={vals.notes[k]}>
+                      <small>{label}</small><b className="num">{v !== null ? ils(v) : "—"}</b>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="muted small">{vals.notes.current}. כל הערכים מבוססים על מחירים מבוקשים בשוק, לא על מחירי מכירה מאומתים.</p>
               {d.value.adjustments.length > 0 && <p className="muted">כולל: {d.value.adjustments.map((a) => `${a.label} (${a.pct > 0 ? "+" : ""}${a.pct}%)`).join(" · ")}</p>}
               {d.sellIn ? <div className="flip__sell"><SellIndex input={d.sellIn} sample={d.listing?.sample} open /></div> : (
                 <div className={`flip__speed flip__speed--${d.liquidity.speed}`}>
@@ -238,7 +287,8 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
                 <label className="field"><span>מחיר שתשלמו בפועל (₪)</span><input inputMode="numeric" value={numFmt(ask)} onChange={(e) => setAsk(n(e.target.value))} /></label>
               )}
               <h3>רווח שאתם רוצים</h3>
-              <label className="field"><span>יעד רווח (₪)</span><input inputMode="numeric" value={numFmt(profit)} onChange={(e) => setProfit(n(e.target.value))} /></label>
+              <label className="field"><span>יעד רווח אחרי תקורה (₪)</span><input inputMode="numeric" value={numFmt(profit)} onChange={(e) => setProfit(n(e.target.value))} /></label>
+              {biz?.target_profit ? <p className={`src ${profit !== biz.target_profit ? "is-changed" : ""}`}>{profit === biz.target_profit ? "ברירת מחדל מהעסק" : <>שונה לעסקה זו · <button type="button" className="textlink" onClick={() => setProfit(biz.target_profit!)}>חזרה ל־{ils(biz.target_profit)}</button></>}</p> : null}
               <div className="chip-set">
                 {[3000, 5000, 8000].map((v) => <button type="button" key={v} className={`chip ${profit === v ? "on" : ""}`} onClick={() => setProfit(v)}>{ils(v)}</button>)}
                 {[8, 12].map((p) => { const v = Math.round((sale * p) / 100 / 100) * 100; return <button type="button" key={p} className={`chip ${profit === v ? "on" : ""}`} onClick={() => setProfit(v)}>{p}%</button>; })}
@@ -267,11 +317,65 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
               <p className="muted small">רכב יקר או דגם עם תקלה ידועה? שווה לשלם על בדיקה במכון או לקחת מכונאי. בדרך כלל זה מוריד מהמחיר יותר ממה שזה עולה.</p>
             </section>
           </div>
+
+          <section className="flip__box flip__time">
+            <h3>זמן ותקורה</h3>
+            <p className="muted">כל יום שהרכב עומד עולה כסף. הערכים באים מ<Link href="/dealer/business" className="textlink">הגדרות העסק</Link>, ואפשר לשנות אותם לעסקה הזו בלבד.</p>
+            <div className="flip__timegrid">
+              {TIME_FIELDS.map(({ k, label, unit, pct }) => {
+                const changed = k in ov, src = defaults[k].src;
+                const shown = pct ? +(tv(k) * 100).toFixed(2) : tv(k);
+                return (
+                  <label key={k} className="field">
+                    <span>{label}</span>
+                    <span className="flip__unit"><input placeholder="0" inputMode={pct ? "decimal" : "numeric"} value={pct ? String(shown) : numFmt(shown)} onChange={(e) => { const x = pct ? parseFloat(e.target.value.replace(/[^\d.]/g, "")) : n(e.target.value); setOv({ ...ov, [k]: pct ? (Number.isFinite(x) ? Math.min(x, 100) / 100 : 0) : x }); }} /><em>{unit}</em></span>
+                    <small className={`src ${changed ? "is-changed" : ""}`}>{changed ? <>שונה לעסקה זו · <button type="button" className="textlink" onClick={() => { const o = { ...ov }; delete o[k]; setOv(o); }}>איפוס</button></> : src === "biz" ? "ברירת מחדל מהעסק" : k === "overhead" ? "לא הוגדרו הוצאות קבועות" : "ברירת מחדל של המערכת"}</small>
+                  </label>
+                );
+              })}
+            </div>
+            <dl className="flip__sum">
+              <div><dt>מימון ({tv("days")} ימים)</dt><dd className="num">{ils(atBuy.finance)}</dd></div>
+              <div><dt>החזקה</dt><dd className="num">{ils(atBuy.holding)}</dd></div>
+              <div><dt>רווח ישיר (לפני תקורה)</dt><dd className={`num ${atBuy.direct < 0 ? "neg" : ""}`}>{ils(atBuy.direct)}</dd></div>
+              <div><dt>רווח אחרי תקורה</dt><dd className={`num ${atBuy.afterOverhead < 0 ? "neg" : ""}`}><b>{ils(atBuy.afterOverhead)}</b></dd></div>
+            </dl>
+            <p className="muted small">בקנייה ב־{ils(ask || res.maxBuy)}. כל הרווחים לפני מס. התקורה היא הצעה לחלוקת ההוצאות הקבועות, לא נתון חשבונאי.</p>
+          </section>
+
+          {scen.length > 0 && (
+            <section className="flip__box flip__scen">
+              <h3>שלושה תרחישים</h3>
+              <div className="table-scroll">
+                <table className="scen">
+                  <thead><tr><th scope="col"></th>{scen.map((x) => <th key={x.key} scope="col" className={`scen--${x.key}`}>{SCENARIO_HE[x.key]}</th>)}</tr></thead>
+                  <tbody>
+                    <tr><th scope="row">קנייה</th>{scen.map((x) => <td key={x.key} className="num">{ils(x.buy)}</td>)}</tr>
+                    <tr><th scope="row">הכנה ותיקונים</th>{scen.map((x) => <td key={x.key} className="num">{ils(x.prep)}</td>)}</tr>
+                    <tr><th scope="row">ימים עד מכירה</th>{scen.map((x) => <td key={x.key} className="num">{x.days}</td>)}</tr>
+                    <tr><th scope="row">מימון והחזקה</th>{scen.map((x) => <td key={x.key} className="num">{ils(x.timeCosts)}</td>)}</tr>
+                    <tr><th scope="row">תקורה</th>{scen.map((x) => <td key={x.key} className="num">{ils(x.overhead)}</td>)}</tr>
+                    <tr><th scope="row">מכירה</th>{scen.map((x) => <td key={x.key} className="num">{ils(x.sale)}</td>)}</tr>
+                    <tr className="scen__total"><th scope="row">רווח לפני מס</th>{scen.map((x) => <td key={x.key} className={`num ${x.afterOverhead < 0 ? "neg" : ""}`}>{ils(x.afterOverhead)}</td>)}</tr>
+                  </tbody>
+                </table>
+              </div>
+              <p className="muted small">פסימי: מכירה במחיר מהיר, פי 1.5 ימים ו־20% יותר הכנה. אופטימי: מכירה אחרי השבחה, 30% פחות ימים ו־10% פחות הכנה. ריאלי: מה שהזנתם.</p>
+            </section>
+          )}
         </div>
       )}
     </div>
   );
 }
+
+type TimeKey = "days" | "rate" | "daily" | "overhead";
+const TIME_FIELDS: { k: TimeKey; label: string; unit: string; pct?: boolean }[] = [
+  { k: "days", label: "ימים עד מכירה", unit: "ימים" },
+  { k: "rate", label: "ריבית מימון שנתית", unit: "%", pct: true },
+  { k: "daily", label: "עלות החזקה ליום", unit: "₪" },
+  { k: "overhead", label: "תקורה לרכב", unit: "₪" },
+];
 
 export function MarketOverview({ m }: { m: MarketView }) {
   const top = Math.max(...m.bestMakes.map((x) => x.avgDiscountPct), 1);

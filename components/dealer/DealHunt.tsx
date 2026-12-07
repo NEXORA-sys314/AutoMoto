@@ -7,6 +7,8 @@ import { REGION_HE, ils, kmFmt, makeHe } from "@/lib/i18n";
 import { canonKey } from "@/lib/carNames";
 import type { Region } from "@/lib/types";
 import { dealerFetch } from "./useDealer";
+import { loadBusiness, saveBusiness } from "./businessClient";
+import { logAction } from "@/lib/actions";
 import { trackDeal, trackedIds } from "./track";
 import SellIndex from "./SellIndex";
 import type { SellInput } from "@/lib/sellability";
@@ -56,6 +58,7 @@ export default function DealHunt({ index, compact = false, demo = false }: { ind
   const [busy, setBusy] = useState(true);
   const [err, setErr] = useState("");
   const [saved, setSaved] = useState<"" | "saving" | "saved">("");
+  const [savedBox, setSavedBox] = useState<BuyBox | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [view, setView] = useState<"rows" | "cards">("rows");
@@ -114,18 +117,28 @@ export default function DealHunt({ index, compact = false, demo = false }: { ind
       lastVisit.current = Number(localStorage.getItem(VISIT_KEY)) || 0; localStorage.setItem(VISIT_KEY, String(Date.now()));
       if (localStorage.getItem(VIEW_KEY) === "cards") setView("cards");
     } catch {}
-    supabase()?.auth.getUser().then(({ data }) => {
-      const b = { ...DEFAULT, ...((data.user?.user_metadata?.buy_box as BuyBox | undefined) ?? {}) };
-      setBox(b); load(b, 0);
+    // Buy preferences live in the business settings; older accounts kept them on the user profile.
+    const sb = supabase();
+    if (!sb) { load(DEFAULT, 0); return; }
+    Promise.all([loadBusiness(sb), sb.auth.getUser()]).then(([biz, { data }]) => {
+      const stored = Object.keys(biz.settings.buy_box ?? {}).length ? (biz.settings.buy_box as BuyBox) : (data.user?.user_metadata?.buy_box as BuyBox | undefined);
+      const b = { ...DEFAULT, ...(stored ?? {}) };
+      setSavedBox(b); setBox(b); load(b, 0);
     });
   }, [load]);
 
   const update = (p: Partial<BuyBox>) => { const b = { ...box, ...p }; setBox(b); setSaved(""); load(b, 0); };
   async function saveBox() {
+    const sb = supabase();
+    if (!sb) return;
     setSaved("saving");
-    await supabase()?.auth.updateUser({ data: { buy_box: box } });
-    setSaved("saved");
+    const { error } = await saveBusiness(sb, { buy_box: box as Record<string, unknown> });
+    if (error) { setSaved(""); return; }
+    await logAction(sb, "business.buy_box", undefined, { box });
+    setSavedBox(box); setSaved("saved");
   }
+  const changed = !!savedBox && JSON.stringify({ ...savedBox, sort: undefined }) !== JSON.stringify({ ...box, sort: undefined });
+  const resetBox = () => { if (savedBox) { setBox(savedBox); setSaved(""); load(savedBox, 0); } };
   const pickView = (v: "rows" | "cards") => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch {} };
   // Removing a make also drops its models.
   const toggleMake = (m: string) => {
@@ -279,8 +292,9 @@ export default function DealHunt({ index, compact = false, demo = false }: { ind
             {(Object.keys(REGION_HE) as Region[]).map((r) => <button key={r} className={`chip ${box.regions?.includes(r) ? "on" : ""}`} onClick={() => update({ regions: toggle(box.regions, r) })}>{REGION_HE[r]}</button>)}
           </div>
           <label className="check"><input type="checkbox" checked={!!box.privateOnly} onChange={(e) => update({ privateOnly: e.target.checked })} /> רק מוכרים פרטיים</label>
-          <button className="btn btn--primary btn--block" onClick={saveBox} disabled={saved === "saving"}>{saved === "saved" ? "✓ נשמר בחשבון" : saved === "saving" ? "שומר…" : "שמירת החיפוש"}</button>
-          <p className="muted small">החיפוש נשמר בחשבון ונטען אוטומטית בכל כניסה. רכבים שעלו מאז הביקור הקודם מסומנים "חדש".</p>
+          <p className={`box-src ${changed ? "is-changed" : ""}`}>{changed ? <>שונה בחיפוש הזה · <button type="button" className="textlink" onClick={resetBox}>חזרה להעדפות השמורות</button></> : "לפי העדפות הרכישה השמורות של העסק"}</p>
+          <button className="btn btn--primary btn--block" onClick={saveBox} disabled={saved === "saving"}>{saved === "saved" && !changed ? "✓ נשמר בהעדפות העסק" : saved === "saving" ? "שומר…" : "שמירה כהעדפות רכישה"}</button>
+          <p className="muted small">ההעדפות נשמרות בהגדרות העסק (אפשר לראות אותן ב"העסק שלי") ונטענות בכל כניסה. רכבים שעלו מאז הביקור הקודם מסומנים "חדש".</p>
           </>)}
         </aside>
 

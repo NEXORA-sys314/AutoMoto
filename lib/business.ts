@@ -11,8 +11,16 @@ export interface BusinessSettings {
   target_profit: number | null;
   target_days: number | null;
   prep_level: "basic" | "medium" | "full" | null;
+  /** Yearly financing rate on money tied up in a car (0.08 = 8%). */
+  finance_rate: number | null;
+  /** Holding cost per car per day (storage, insurance, depreciation while waiting). */
+  daily_cost: number | null;
+  /** Saved buy preferences from the deal hunt (budget, makes, models, years, regions, km). */
   buy_box: Record<string, unknown>;
 }
+
+/** Fallbacks when the dealer has not set a value yet. Shown as "ברירת מחדל של המערכת". */
+export const SYSTEM_DEFAULTS = { target_profit: 5000, target_days: 30, finance_rate: 0.08, daily_cost: 0 } as const;
 
 export const DEFAULT_FIXED: FixedCost[] = [
   { key: "rent", label: "שכירות מגרש", monthly: 0 },
@@ -21,7 +29,7 @@ export const DEFAULT_FIXED: FixedCost[] = [
 ];
 export const PREP_LEVEL_HE = { basic: "בסיסית (ניקיון וטסט)", medium: "בינונית (גם מכונאות קלה ופחחות)", full: "מלאה (כולל צבע ותיקונים גדולים)" } as const;
 
-export const emptySettings = (): BusinessSettings => ({ fixed_costs: DEFAULT_FIXED.map((c) => ({ ...c })), monthly_sales: null, target_profit: null, target_days: null, prep_level: null, buy_box: {} });
+export const emptySettings = (): BusinessSettings => ({ fixed_costs: DEFAULT_FIXED.map((c) => ({ ...c })), monthly_sales: null, target_profit: null, target_days: null, prep_level: null, finance_rate: null, daily_cost: null, buy_box: {} });
 
 export const monthlyFixed = (s: Pick<BusinessSettings, "fixed_costs">) => s.fixed_costs.reduce((t, c) => t + (Number.isFinite(c.monthly) && c.monthly > 0 ? c.monthly : 0), 0);
 

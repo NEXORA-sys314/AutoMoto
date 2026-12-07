@@ -13,6 +13,12 @@ import LeadForm from "@/components/LeadForm";
 import { getPool } from "@/lib/pool";
 import { rankListings, scoreListing } from "@/lib/scoring";
 import { listingImage } from "@/lib/images";
+import { valueCar } from "@/lib/valuation";
+import { fourValues } from "@/lib/dealMath";
+import { cachedHistory } from "@/lib/dealCache";
+import { statsFor } from "@/lib/marketHistory";
+import { similarIndex, type SellInput } from "@/lib/sellability";
+import SellIndex from "@/components/dealer/SellIndex";
 import { BODY_HE, DEAL_HE, FUEL_HE, GEARBOX_HE, SOURCE_HE, ils, kmFmt, makeHe } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +52,14 @@ export default async function CarPage({ params }: P) {
   // Pin position on the market range bar (RTL: low on the right).
   const span = s.market.high - s.market.low;
   const pos = Math.max(2, Math.min(98, ((l.price - s.market.low) / (span || 1)) * 100));
+  // Value analysis: four values, how they were weighed, and sellability against similar cars.
+  const car = { make: l.make, model: l.model, year: l.year, km: l.km || undefined, hand: l.hand, gearbox: l.gearbox, fuel: l.fuel };
+  const v = valueCar(car, pool.filter((x) => x.id !== l.id));
+  const vals = v ? fourValues(v) : null;
+  const hist = v ? await cachedHistory().catch(() => null) : null;
+  const sim = v ? similarIndex(pool)({ ...car, id: l.id }) : null;
+  const sellIn: SellInput | null = v && sim ? { price: l.price, estimate: v.estimate, supply: sim.supply, medianDaysListed: sim.medianDaysListed, history: hist ? statsFor(new Map(hist.stats), car) : null, historyDays: hist?.historyDays } : null;
+  const sampleCar = l.id.startsWith("demo-") || l.id.startsWith("mine-");
   const similar = rankListings(pool, { makes: [l.make], models: [l.model] }, 5).filter((x) => x.listing.id !== l.id).slice(0, 3);
   const specs: [string, string][] = [
     ["שנתון", String(l.year)], ["קילומטראז׳", kmFmt(l.km)], ["יד", l.hand ? String(l.hand) : "—"],
@@ -75,7 +89,31 @@ export default async function CarPage({ params }: P) {
       <div className="container detail">
         <div>
           <Gallery images={l.images?.length ? l.images : [listingImage(l, 1600)]} alt={name} illustrative={!l.imageUrl} />
-          <div className="spec-table">{specs.map(([k, v]) => <div key={k}><span>{k}</span><strong>{v}</strong></div>)}</div>
+          <div className="spec-table">{specs.map(([k, val]) => <div key={k}><span>{k}</span><strong>{val}</strong></div>)}</div>
+          <div className="ask-row"><span>מחיר מבוקש</span><strong className="num">{ils(l.price)}</strong></div>
+          {v && vals && (
+            <details className="valx">
+              <summary><span>שקלול שווי וניתוח הרכב</span><small>ארבעה ערכים, איך חושבו, וסחירות</small></summary>
+              <div className="valx__body">
+                <p className="valx__warn">כל הערכים מבוססים על מחירים מבוקשים של רכבים דומים בשוק, לא על מחירי מכירה מאומתים. אומדן בלבד.</p>
+                <div className="valx__vals">
+                  {([["normal", "שווי תקין"], ["current", "שווי נוכחי"], ["improved", "שווי אחרי השבחה"], ["quick", "מחיר למכירה מהירה"]] as const).map(([k, label]) => (
+                    <div key={k} className={`valx__val ${vals[k] === null ? "is-na" : ""}`}><small>{label}</small><b className="num">{vals[k] !== null ? ils(vals[k]!) : "אין עדיין נתונים"}</b><p>{vals.notes[k]}</p></div>
+                  ))}
+                </div>
+                <h4>איך שוקלל השווי</h4>
+                <ul className="valx__list">
+                  <li>{v.basis === "pricelist" && v.newPrice ? `לפי מחירון משרד התחבורה: ${ils(v.newPrice)} כחדש (${v.newPriceYear}), פחות ירידת ערך לפי גיל, קילומטראז׳ ויד.` : `לפי ${v.comparables} רכבים דומים (אותו דגם, שנים קרובות) שמוצעים עכשיו למכירה.`}</li>
+                  <li>טווח מחירים רגיל: <span className="num">{ils(v.low)}–{ils(v.high)}</span>. מתחת ל־<span className="num">{ils(v.floor)}</span> המחיר חשוד.</li>
+                  {v.adjustments.length > 0 && <li>התאמות: {v.adjustments.map((a) => `${a.label} (${a.pct > 0 ? "+" : ""}${a.pct}%)`).join(" · ")}</li>}
+                  <li>המחיר כאן {l.price <= v.estimate ? `${ils(v.estimate - l.price)} מתחת` : `${ils(l.price - v.estimate)} מעל`} לשווי התקין.</li>
+                </ul>
+                {sellIn && (<><h4>סחירות</h4><div className="valx__sell"><SellIndex input={sellIn} sample={sampleCar} open /></div></>)}
+                <h4>תחזוקה וסיכונים</h4>
+                <p className="muted">אין עדיין נתונים מאומתים על היסטוריית הטיפולים, תקלות ידועות או מצב הרכב. כדאי לבדוק במכון ולבקש מסמכי טיפולים לפני קנייה.</p>
+              </div>
+            </details>
+          )}
           {(l.priceHistory?.length ?? 0) > 1 || l.previousPrice ? (
             <>
               <h3 style={{ marginTop: 28 }}>היסטוריית מחיר</h3>
