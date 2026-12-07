@@ -30,6 +30,8 @@ export interface BuyBox {
   regions?: Region[]; privateOnly?: boolean; minGapPct?: number; sort?: "roi" | "profit" | "pct" | "new" | "sell";
   /** Lowest sellability index to show (0–100). */
   minSell?: number;
+  /** One-off filters from the market overview's links; never saved to the profile. */
+  dropOnly?: boolean; newDays?: number;
 }
 
 const DEFAULT: BuyBox = { privateOnly: false, minGapPct: 7, sort: "roi" };
@@ -50,7 +52,7 @@ function ago(iso: string): string {
  * `compact`: the listings lead. Filters and the assistant start folded behind one
  * button at every screen width, and sorting is a small dropdown.
  */
-export default function DealHunt({ index, compact = false, demo = false }: { index: Record<string, string[]>; compact?: boolean; demo?: boolean }) {
+export default function DealHunt({ index, compact = false, demo = false, preset }: { index: Record<string, string[]>; compact?: boolean; demo?: boolean; preset?: Partial<BuyBox> & { mine?: boolean } }) {
   const [box, setBox] = useState<BuyBox>(DEFAULT);
   const [items, setItems] = useState<Item[]>([]);
   const [total, setTotal] = useState(0);
@@ -119,25 +121,31 @@ export default function DealHunt({ index, compact = false, demo = false }: { ind
     } catch {}
     // Buy preferences live in the business settings; older accounts kept them on the user profile.
     const sb = supabase();
-    if (!sb) { load(DEFAULT, 0); return; }
+    // A link from the market overview: the general market starts from the defaults, "my market" from the saved profile.
+    const { mine, ...extra } = preset ?? {};
+    const withPreset = (b: BuyBox): BuyBox => (preset ? { ...(mine ? b : { ...DEFAULT, sort: b.sort }), ...extra } : b);
+    if (!sb) { load(withPreset(DEFAULT), 0); return; }
     Promise.all([loadBusiness(sb), sb.auth.getUser()]).then(([biz, { data }]) => {
       const stored = Object.keys(biz.settings.buy_box ?? {}).length ? (biz.settings.buy_box as BuyBox) : (data.user?.user_metadata?.buy_box as BuyBox | undefined);
       const b = { ...DEFAULT, ...(stored ?? {}) };
-      setSavedBox(b); setBox(b); load(b, 0);
+      const start = withPreset(b);
+      setSavedBox(b); setBox(start); load(start, 0);
     });
-  }, [load]);
+  }, [load, preset]);
 
   const update = (p: Partial<BuyBox>) => { const b = { ...box, ...p }; setBox(b); setSaved(""); load(b, 0); };
   async function saveBox() {
     const sb = supabase();
     if (!sb) return;
     setSaved("saving");
-    const { error } = await saveBusiness(sb, { buy_box: box as Record<string, unknown> });
+    const { dropOnly: _d, newDays: _n, ...keep } = box;
+    void _d; void _n;
+    const { error } = await saveBusiness(sb, { buy_box: keep as Record<string, unknown> });
     if (error) { setSaved(""); return; }
     await logAction(sb, "business.buy_box", undefined, { box });
     setSavedBox(box); setSaved("saved");
   }
-  const changed = !!savedBox && JSON.stringify({ ...savedBox, sort: undefined }) !== JSON.stringify({ ...box, sort: undefined });
+  const changed = !!savedBox && JSON.stringify({ ...savedBox, sort: undefined }) !== JSON.stringify({ ...box, sort: undefined, dropOnly: undefined, newDays: undefined });
   const resetBox = () => { if (savedBox) { setBox(savedBox); setSaved(""); load(savedBox, 0); } };
   const pickView = (v: "rows" | "cards") => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch {} };
   // Removing a make also drops its models.
@@ -189,6 +197,13 @@ export default function DealHunt({ index, compact = false, demo = false }: { ind
             {busy && !items.length ? "מחפשים רכבים מתחת למחיר השוק…" : <><b className="num">{total.toLocaleString("he-IL")}</b> רכבים לפחות {box.minGapPct ?? 7}% מתחת לשווי השוק</>}
             {newCount > 0 && <> · <span className="hunt__new-count">{newCount} חדשים מאז הביקור הקודם</span></>}
           </p>
+          {(box.dropOnly || box.newDays) && (
+            <p className="hunt__preset">
+              <span className="flag flag--info">{box.dropOnly ? "רק מודעות שהורידו מחיר" : `רק מודעות שעלו ב־${box.newDays} הימים האחרונים`}</span>
+              <button type="button" className="textlink" onClick={() => update({ dropOnly: undefined, newDays: undefined })}>הסרת הסינון</button>
+              <Link href="/dealer/market" className="textlink">חזרה לסקירת השוק</Link>
+            </p>
+          )}
         </div>
         <div className="hunt__sort">
           <label className="field field--inline"><span className={compact ? "sr-only" : undefined}>מיון</span>

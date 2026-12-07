@@ -5,6 +5,8 @@ import type { CachedDeal } from "./dealCache";
 export interface DealFilter {
   maxPrice?: number; minPrice?: number; makes?: string[]; models?: string[]; minYear?: number; maxYear?: number; maxKm?: number;
   regions?: string[]; privateOnly?: boolean; minGapPct?: number; sort?: "roi" | "profit" | "pct" | "new" | "sell"; minSell?: number;
+  /** Only ads that cut their price / were listed in the last `newDays` days (links from the market overview). */
+  dropOnly?: boolean; newDays?: number;
 }
 type F = DealFilter;
 const lc = (s: string) => s.toLowerCase();
@@ -28,6 +30,8 @@ export function matchesDeal(f: F) {
     if (f.regions?.length && (!d.region || !f.regions.includes(d.region))) return false;
     if (f.privateOnly && d.sellerType === "dealer") return false;
     if (f.minSell && d.sell < f.minSell) return false;
+    if (f.dropOnly && !d.drop) return false;
+    if (f.newDays && (!d.listedAt || Date.now() - Date.parse(d.listedAt) > f.newDays * 86400000)) return false;
     return true;
   };
 }

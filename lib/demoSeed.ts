@@ -80,12 +80,25 @@ function demoRows(): Partial<DealerCar>[] {
     { make: "Renault", model: "Clio", year: 2020, km: 61000, hand: 1, plate: "301-77-416", color: "כחול", gearbox: "manual", city: "עכו", photos: PHOTOS.clio,
       bought_price: 36000, target_price: 44900, planned_profit: 5000, bought_at: day(26), status: "sold", sold_price: 44000, sold_at: day(1),
       tasks: [t("wash", true), t("test", true), t("ads", true)] },
+    // Earlier sales, so the business performance has a few months to show.
+    { make: "Mazda", model: "3", year: 2017, km: 118000, hand: 2, plate: "52-418-63", color: "אדום", gearbox: "automatic", city: "חיפה", photos: [],
+      bought_price: 46000, target_price: 55900, bought_at: day(70), status: "sold", sold_price: 55500, sold_at: day(55),
+      tasks: [t("test", true, undefined, 600), t("service", true, undefined, 1100), t("polish", true, undefined, 450)] },
+    { make: "Kia", model: "Picanto", year: 2016, km: 91000, hand: 2, plate: "64-120-58", color: "לבן", gearbox: "automatic", city: "קריות", photos: [],
+      bought_price: 26000, target_price: 33900, bought_at: day(60), status: "sold", sold_price: 33000, sold_at: day(47),
+      tasks: [t("wash", true), t("test", true), t("transfer", true)] },
+    { make: "Toyota", model: "Corolla", year: 2015, km: 171000, hand: 3, plate: "27-635-90", color: "כסוף", gearbox: "automatic", city: "עכו", photos: [],
+      bought_price: 42000, target_price: 53900, bought_at: day(95), status: "sold", sold_price: 49500, sold_at: day(52),
+      tasks: [t("brakes", true, undefined, 1300), t("tires", true, 1600, 2400), t("test", true, undefined, 600), custom("החלפת מצמד", 3200, true)] },
+    { make: "Hyundai", model: "i10", year: 2017, km: 76000, hand: 1, plate: "71-903-24", color: "כחול", gearbox: "automatic", city: "נהריה", photos: [],
+      bought_price: 30000, target_price: 37900, bought_at: day(110), status: "sold", sold_price: 37500, sold_at: day(88),
+      tasks: [t("wash", true), t("polish", true), t("test", true)] },
   ];
 }
 
 /** Leads for the seeded cars (`ids` in the order of demoCars()). */
 function demoLeads(ids: string[]) {
-  const [mazda, picanto, i20, octavia, sportage, p208, qashqai] = ids;
+  const [mazda, picanto, i20, octavia, sportage, p208, qashqai, , mazdaOld, picantoOld, corolla, i10] = ids;
   const ev = (h: number, kind: string, text: string) => ({ at: hoursAgo(h), kind, text, by: kind === "in" ? "system" : "dealer" });
   return [
     { name: "אבי כהן", phone: "0521234567", message: "הספורטז׳ עדיין זמינה? אפשר לבוא לראות מחר בערב?", source: "site", channel: "automoto", status: "new", car_id: sportage, created_at: hoursAgo(1) },
@@ -103,6 +116,11 @@ function demoLeads(ids: string[]) {
       history: [ev(170, "in", "הקשקאי זמין? אפשר לראות היום?"), ev(169, "out", "כן, מחכה לך עד 19:00."), ev(150, "meeting", "הגיע לראות, נסיעת מבחן"), ev(100, "status", "נסגר")] },
     { name: "טל ביטון", phone: "0532221100", message: "יש מאזדה 3 עד 45 אלף?", source: "whatsapp", channel: "whatsapp", status: "lost", car_id: mazda, notes: "קנה במקום אחר.", created_at: hoursAgo(120),
       history: [ev(120, "in", "יש מאזדה 3 עד 45 אלף?"), ev(96, "out", "יש מאזדה 3 2016 בהכנה, ב־47,900."), ev(90, "status", "לא רלוונטי")] },
+    { name: "עידו נחום", phone: "0524443322", source: "manual", channel: "facebook", status: "won", car_id: mazdaOld, created_at: hoursAgo(24 * 62) },
+    { name: "רותם אלון", phone: "0546665544", source: "site", channel: "automoto", status: "won", car_id: picantoOld, created_at: hoursAgo(24 * 52) },
+    { name: "גיל שמש", phone: "0507778899", source: "manual", channel: "yad2", status: "won", car_id: corolla, created_at: hoursAgo(24 * 58) },
+    { name: "נועה קדם", phone: "0529990011", source: "manual", channel: "yad2", status: "won", car_id: i10, created_at: hoursAgo(24 * 92) },
+    { name: "אלי רביבו", phone: "0533332211", source: "manual", channel: "facebook", status: "lost", car_id: corolla, created_at: hoursAgo(24 * 80) },
   ];
 }
 
@@ -120,10 +138,14 @@ export async function seedDemo(sb: SupabaseClient): Promise<boolean> {
   ]);
   if ((c.count ?? 0) > 0 || (l.count ?? 0) > 0) { await sb.auth.updateUser({ data: { demo_seeded: true } }); return false; }
   const cars = demoCars();
-  const { data: rows, error } = await sb.from("automoto_dealer_cars").insert(cars).select("id,make,model");
+  const { data: rows, error } = await sb.from("automoto_dealer_cars").insert(cars).select("id,plate");
   if (error || !rows) return false;
-  const ids = cars.map((car) => rows.find((r) => r.make === car.make && r.model === car.model)?.id ?? null) as string[];
+  const ids = cars.map((car) => rows.find((r) => r.plate === car.plate)?.id ?? null) as string[];
   await sb.from("automoto_leads").insert(demoLeads(ids));
+  // Sample business settings (fixed costs and a sales pace), so overhead and the result after fixed costs show something.
+  const { data: biz } = await sb.from("automoto_business").select("user_id").maybeSingle();
+  if (!biz) await sb.from("automoto_business").insert({ user_id: u.user.id, monthly_sales: 3, target_profit: 5000, target_days: 30,
+    fixed_costs: [{ key: "rent", label: "שכירות מגרש", monthly: 6000 }, { key: "insurance", label: "ביטוח", monthly: 1500 }, { key: "marketing", label: "פרסום", monthly: 1200 }] });
   await sb.auth.updateUser({ data: { demo_seeded: true } });
   return true;
 }

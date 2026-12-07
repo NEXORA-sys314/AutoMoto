@@ -19,6 +19,8 @@ const Input = z.object({
   minGapPct: z.number().min(0).max(50).optional(),
   sort: z.enum(["roi", "profit", "pct", "new", "sell"]).optional(),
   minSell: z.number().int().min(0).max(100).optional(),
+  dropOnly: z.boolean().optional(),
+  newDays: z.number().int().min(1).max(30).optional(),
   page: z.number().int().min(0).max(50).optional(),
 });
 

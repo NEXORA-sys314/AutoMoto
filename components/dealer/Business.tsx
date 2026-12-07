@@ -1,14 +1,15 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseBrowser";
 import { logAction } from "@/lib/actions";
 import { seedDemo } from "@/lib/demoSeed";
-import { businessStats, emptySettings, monthlyFixed, overheadPerCar, PREP_LEVEL_HE, SYSTEM_DEFAULTS, type BusinessSettings, type FixedCost } from "@/lib/business";
+import { emptySettings, monthlyFixed, overheadPerCar, PREP_LEVEL_HE, SYSTEM_DEFAULTS, type BusinessSettings, type FixedCost } from "@/lib/business";
 import type { Region } from "@/lib/types";
 import type { DealerCar } from "@/lib/dealerTypes";
 import { REGION_HE, ils, makeHe } from "@/lib/i18n";
 import type { Dealer } from "./useDealer";
+import Performance from "./Performance";
 import { DEFAULT_LEAD_SETTINGS, type LeadSettings } from "@/lib/leads";
 
 const num = (v: string) => { const x = parseInt(v.replace(/[^\d]/g, ""), 10); return Number.isFinite(x) ? x : 0; };
@@ -37,7 +38,6 @@ export default function Business({ dealer }: { dealer: Dealer }) {
   }, [sb, dealer.is_demo]);
   useEffect(() => { load(); }, [load]);
 
-  const stats = useMemo(() => (cars ? businessStats(cars) : null), [cars]);
   const fixed = monthlyFixed(s);
   const perCar = overheadPerCar(s);
   const edit = (p: Partial<BusinessSettings>) => { setS((x) => ({ ...x, ...p })); setDirty(true); setState(""); };
@@ -54,8 +54,7 @@ export default function Business({ dealer }: { dealer: Dealer }) {
     setState("saved"); setDirty(false);
   }
 
-  if (!cars || !stats) return <div className="skeleton" style={{ height: 240 }} />;
-  const gap = stats.actualVsPlanned - stats.planned;
+  if (!cars) return <div className="skeleton" style={{ height: 240 }} />;
 
   return (
     <div className="biz">
@@ -65,18 +64,7 @@ export default function Business({ dealer }: { dealer: Dealer }) {
       </div></div>
       {dealer.is_demo && <p className="demo-note">חשבון הדמיה: כל הרכבים והמספרים כאן הם דוגמאות להמחשה.</p>}
 
-      <section className="biz__block">
-        <h2>ביצועים</h2>
-        <div className="inv-stats biz__stats">
-          <div><span>רכבים שנמכרו</span><b className="num">{stats.sold}</b><small>{stats.soldMonth} החודש</small></div>
-          <div className="is-green"><span>רווח לפני מס</span><b className="num">{ils(stats.profit)}</b><small>{ils(stats.profitMonth)} החודש</small></div>
-          <div><span>רווח ממוצע לרכב</span><b className="num">{stats.avgProfit !== null ? ils(stats.avgProfit) : "—"}</b><small>לפני תקורה</small></div>
-          <div><span>זמן ממוצע במלאי</span><b className="num">{stats.avgDays !== null ? `${stats.avgDays} ימים` : "—"}</b><small>מקנייה עד מכירה</small></div>
-          <div><span>הון מושקע במלאי</span><b className="num">{ils(stats.capital)}</b><small>{stats.stock} רכבים</small></div>
-          <div><span>תחזית מול בפועל</span><b className={`num ${gap < 0 ? "neg" : ""}`}>{stats.compared ? `${gap >= 0 ? "+" : "−"}${ils(Math.abs(gap))}` : "—"}</b><small>{stats.compared ? `על ${stats.compared} עסקאות שנסגרו` : "אין עדיין עסקאות לסגירה"}</small></div>
-        </div>
-        <p className="muted small">רווח לפני מס = מחיר מכירה פחות מחיר קנייה ועלויות הכנה. ההוצאות הקבועות של העסק לא נכללות בו, והן מוצגות בנפרד למטה.</p>
-      </section>
+      <Performance cars={cars} settings={s} />
 
       <section className="biz__block">
         <h2>הוצאות קבועות בחודש</h2>

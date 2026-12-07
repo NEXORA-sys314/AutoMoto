@@ -1,7 +1,10 @@
 "use client";
 import DealerGate, { DealerNav } from "./DealerGate";
 import DealHunt from "./DealHunt";
-import FlipCalculator, { MarketOverview, type MarketView } from "./FlipCalculator";
+import FlipCalculator, { type MarketView } from "./FlipCalculator";
+import MarketHub from "./MarketHub";
+import type { MarketData } from "@/lib/marketOverview";
+import type { BuyBox } from "./DealHunt";
 import Tracked from "./Tracked";
 import Business from "./Business";
 import Inventory from "./Inventory";
@@ -12,10 +15,13 @@ import PublishCenter from "./PublishCenter";
 import Inspection from "./Inspection";
 import AddDeal from "./AddDeal";
 
+/** Filters a link opens the hunt with (from the market overview); `mine` starts from the saved profile. */
+export type HuntPreset = Partial<BuyBox> & { mine?: boolean };
+
 type Props =
-  | { view: "hunt"; index: Record<string, string[]> }
+  | { view: "hunt"; index: Record<string, string[]>; preset?: HuntPreset }
   | { view: "calculator"; index: Record<string, string[]>; listingId?: string; market?: MarketView }
-  | { view: "market"; market: MarketView }
+  | { view: "market"; market: MarketData; initial?: { tab?: string; make?: string; model?: string } }
   | { view: "tracked" }
   | { view: "business" }
   | { view: "inventory" }
@@ -31,19 +37,11 @@ export default function DealerArea(props: Props) {
       {(dealer) => (
         <main id="main" tabIndex={-1}>
           <DealerNav dealer={dealer} />
-          {props.view === "hunt" && <DealHunt index={props.index} compact demo={!!dealer.is_demo} />}
+          {props.view === "hunt" && <DealHunt index={props.index} compact demo={!!dealer.is_demo} preset={props.preset} />}
           {props.view === "inventory" && <Inventory dealer={dealer} />}
           {props.view === "tracked" && <Tracked dealer={dealer} />}
           {props.view === "business" && <Business dealer={dealer} />}
-          {props.view === "market" && (
-            <>
-              <div className="hunt__bar"><div>
-                <h1>סקירת שוק</h1>
-                <p className="muted">מחירים מבוקשים מול שווי השוק, והיצרנים עם ההזדמנויות הטובות ביותר כרגע. המחירים הם מחירים מבוקשים במודעות, לא מחירי מכירה בפועל.</p>
-              </div></div>
-              <MarketOverview m={props.market} />
-            </>
-          )}
+          {props.view === "market" && <MarketHub data={props.market} demo={!!dealer.is_demo} initial={props.initial} />}
           {props.view === "leads" && <Leads dealer={dealer} carId={props.carId} />}
           {props.view === "agent" && (
             <>

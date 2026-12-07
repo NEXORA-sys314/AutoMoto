@@ -2,7 +2,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { CHAT_EFFORT, getClaude, MODEL, supportsFallbacks } from "./claude";
-import { cachedDeals, cachedModelIndex, type CachedDeal } from "./dealCache";
+import { cachedDeals, cachedMarket, cachedModelIndex, type CachedDeal } from "./dealCache";
+import { hasProfile, headline, inProfile, insights, sortModels, type ModelSort, type Profile } from "./marketOverview";
+import { canonMake } from "./carNames";
 import { matchesDeal, sortDeals, type DealFilter } from "./dealQuery";
 import { analyzeCar } from "./carAnalysis";
 import { computeDeal, fourValues, scenarios } from "./dealMath";
@@ -11,6 +13,7 @@ import { sellScore } from "./sellability";
 import { parseBuyBox } from "./parseBuyBox";
 import { CAR_STATUS_HE, LEAD_STATUS_HE, carProfit, type CarStatus, type DealerCar, type LeadStatus } from "./dealerTypes";
 import { carAlerts, planBudget } from "./prepPlan";
+import { performance, performanceInsights } from "./performance";
 import { LEAD_CHANNEL_HE, INTENT_HE, alternativesFor, awaitingReply, intents, interestScore, leadChannel, leadReminders, leadStats, timeline, type CrmLead } from "./leads";
 import { channelDef, marketingTips, type ChannelKey, type Marketing } from "./marketing";
 import { ils, makeHe } from "./i18n";
@@ -61,6 +64,7 @@ What you can do, always through tools:
 - Read the dealer's car files (list_my_cars), including each car's prep budget (estimate vs paid) and alerts: prep delays, budget overruns, long stays in stock with a computed price suggestion. When asked what needs attention, lead with these alerts.
 - Read business performance and settings (business_overview).
 - Propose changes: track a deal, mark a car bought, move a car to another stage, add a prep task, change business settings. These tools do NOT carry anything out: they show the dealer an approval card. After proposing, say what you proposed and that it waits for their approval. Never say it was done.
+- Market: market_overview gives market-wide figures and per-model analysis (mine=true for the dealer's buy profile). Always say these are asking prices from ads, that rankings cover our listings pool (not national sales), and that demand is estimated from ads leaving the market, which is not a sale. Link to the model page it returns.
 - Leads: list_leads shows who waits for a reply, reminders, meetings, an estimated interest per lead and alternative cars from stock. When asked what to do today, start with reminders and unanswered leads. Draft replies in Hebrew from the car facts only (no promises on price, financing approval or condition); the dealer sends them. Interest is an estimate, say so.
 - Publishing: list_my_cars shows each car's channels (status per channel; simulated means a demo action that reached no real service) and recommendations. Never claim views or reach you were not given. Ads are written and published in the publishing center (open_page publish with the car_id); nothing is posted outside without the dealer's approval there.
 - Point to a screen (open_page) when the dealer should continue there. A car found outside the feed (a link, screenshot or description) is added on the add_deal screen; photos, defects and repair costs for a car file are on its inspection screen (open it with open_page inspect and the car_id).
@@ -91,6 +95,7 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
   { eager_input_streaming: true, name: "search_deals", description: "Search the market for deals with the deal-hunt filters. Returns the top matches (they are also shown to the dealer as cards).", input_schema: { type: "object", properties: { ...filterProps, limit: { type: "integer", description: "1-8, default 5" } } } },
   { eager_input_streaming: true, name: "analyze_car", description: "Full analysis of one car: a listing id from search results or the dealer's car file, or a described car (make, model, year, km, hand). Optional buy_price, prep_cost and days override the defaults.", input_schema: { type: "object", properties: { id: { type: "string", description: "Listing id" }, make: { type: "string" }, model: { type: "string" }, year: { type: "integer" }, km: { type: "integer" }, hand: { type: "integer" }, buy_price: { type: "integer" }, prep_cost: { type: "integer" }, days: { type: "integer" } } } },
   { eager_input_streaming: true, name: "list_my_cars", description: "The dealer's car files: tracked deals, cars bought, in preparation, ready, published and sold.", input_schema: { type: "object", properties: { status: { type: "string", enum: ["tracking", "bought", "prep", "ready", "published", "sold", "stock"], description: "stock = everything bought and not sold" } } } },
+  { eager_input_streaming: true, name: "market_overview", description: "The used-car market from the listings pool: opportunities (ads at least 7% under market value), new ads, price cuts, changes in asking prices, and per-model figures (supply, median asking price and range, years, price by year, sellability, estimated demand as the share of ads that left the market in 14 days, opportunities and median potential profit). Optional make or model narrows it; mine=true limits it to the dealer's saved buy profile. Asking prices only, never sale prices; ads leaving are not sales.", input_schema: { type: "object", properties: { make: { type: "string" }, model: { type: "string" }, mine: { type: "boolean" }, sort: { type: "string", enum: ["n", "sell", "demand", "opps", "net", "trend"] } } } },
   { eager_input_streaming: true, name: "business_overview", description: "Business performance (sales, profit before tax, average days in stock, capital in stock) and the settings deals start from (fixed costs, overhead per car, targets, financing, buy preferences).", input_schema: { type: "object", properties: {} } },
   { eager_input_streaming: true, name: "propose_track_deal", description: "Propose adding a listing from search results to the dealer's tracked deals. Shows an approval card.", input_schema: { type: "object", properties: { listing_id: { type: "string" } }, required: ["listing_id"] } },
   { eager_input_streaming: true, name: "propose_mark_bought", description: "Propose marking a car as bought at a price (a tracked car file id, or a listing id). Shows an approval card.", input_schema: { type: "object", properties: { car_id: { type: "string" }, listing_id: { type: "string" }, price: { type: "integer" } }, required: ["price"] } },
@@ -251,10 +256,29 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: Ctx): 
         }),
       });
     }
-    case "business_overview": {
-      const [biz, list] = await Promise.all([business(ctx), cars(ctx)]);
-      const s = businessStats(list);
+    case "market_overview": {
+      const [data, biz] = await Promise.all([cachedMarket(), business(ctx)]);
+      const profile = input.mine && hasProfile(biz.buy_box as Profile) ? (biz.buy_box as Profile) : null;
+      const h = headline(data, profile, !!ctx.dealer.is_demo);
+      const q = (x: unknown) => (str(x) ?? "").toLowerCase();
+      let rows = profile ? data.models.filter((m) => inProfile(profile, m)) : data.models;
+      if (input.make) rows = rows.filter((m) => m.make.toLowerCase() === canonMake(str(input.make) ?? "").toLowerCase() || makeHe(m.make) === str(input.make));
+      if (input.model) rows = rows.filter((m) => m.model.toLowerCase().includes(q(input.model)) || m.key.includes(q(input.model)));
+      const list = sortModels(rows.filter((m) => m.n >= 3), (str(input.sort) || "n") as ModelSort).slice(0, input.model ? 3 : 12);
       return JSON.stringify({
+        scope: profile ? "dealer's buy profile" : input.mine ? "no saved buy profile, showing the whole market" : "whole market",
+        headline: h, total_ads: data.total, median_asking: data.median, history_days: data.historyDays,
+        insights: insights(data, h, profile, !!ctx.dealer.is_demo).map((x) => x.text),
+        models: list.map((m) => ({ make: makeHe(m.make), model: m.model, ads: m.n, median: m.med, range: [m.low, m.high], years: [m.yMin, m.yMax], sellability: m.sell, demand_exit_rate_pct: m.exitRate, opportunities: m.opps, avg_gap_pct: m.gap, median_profit: m.net, price_cut_share_pct: m.dropShare, by_year: input.model ? m.years : undefined, by_km: input.model ? m.km : undefined, link: `/dealer/market?model=${encodeURIComponent(m.key)}` })),
+        note: "Asking prices from ads, not sale prices. Ranking covers the ads in our pool, not national sales.",
+      });
+    }
+    case "business_overview": {
+      const [biz, list, ls] = await Promise.all([business(ctx), cars(ctx), leadsOf(ctx)]);
+      const s = businessStats(list);
+      const pf = performance(list, ls, biz, "year");
+      return JSON.stringify({
+        last_12_months: { sold: pf.sold, revenue: pf.revenue, profit_before_tax: pf.profit, fixed_costs_actual: pf.fixedActual, result_after_fixed_costs: pf.net, overhead_allocated_to_deals_for_comparison: pf.allocated, goals: pf.goals, by_model: pf.byModel, channels: pf.channels, flagged_deals: pf.deals.filter((d) => d.flags.length).map((d) => ({ car: d.title, profit: d.profit, planned: d.planned, days: d.days, flags: d.flags })), findings: performanceInsights(pf, biz), note: "Fixed costs are deducted once (actual); the allocation is for comparison only. Suggest, never change settings yourself: use propose_update_settings only if the dealer asks." },
         performance: { sold: s.sold, sold_this_month: s.soldMonth, profit_before_tax: s.profit, profit_this_month: s.profitMonth, avg_profit: s.avgProfit, avg_days_in_stock: s.avgDays, capital_in_stock: s.capital, cars_in_stock: s.stock, planned_vs_actual: s.compared ? { planned: s.planned, actual: s.actualVsPlanned, deals: s.compared } : null, note: "profit = sale - purchase - preparation, before overhead and tax" },
         settings: { monthly_fixed_costs: monthlyFixed(biz), monthly_sales: biz.monthly_sales, overhead_per_car: overheadPerCar(biz), target_profit: biz.target_profit, target_days: biz.target_days, finance_rate_pct: biz.finance_rate !== null ? +(biz.finance_rate * 100).toFixed(2) : null, daily_cost: biz.daily_cost, prep_level: biz.prep_level, buy_preferences: biz.buy_box },
         demo_account: !!ctx.dealer.is_demo,
@@ -385,7 +409,7 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: Ctx): 
 }
 
 const STATUS: Record<string, string> = {
-  search_deals: "מחפש עסקאות בשוק…", analyze_car: "מנתח את הרכב…", list_my_cars: "בודק את תיקי הרכבים…", business_overview: "בודק את נתוני העסק…",
+  search_deals: "מחפש עסקאות בשוק…", analyze_car: "מנתח את הרכב…", list_my_cars: "בודק את תיקי הרכבים…", business_overview: "בודק את נתוני העסק…", market_overview: "בודק את השוק…",
   propose_track_deal: "מכין הצעה לאישור…", propose_mark_bought: "מכין הצעה לאישור…", propose_set_status: "מכין הצעה לאישור…", propose_add_task: "מכין הצעה לאישור…", propose_update_settings: "מכין הצעה לאישור…", propose_update_price: "מכין הצעה לאישור…", list_leads: "בודק את הלידים…", propose_lead_followup: "מכין הצעה לאישור…", open_page: "…",
 };
 
@@ -464,6 +488,14 @@ export async function fallbackAgent(history: AgentTurn[], ctx: Ctx) {
     else { lines.push(`לטיפול היום (${rem.length}):`); for (const r of rem.slice(0, 8)) lines.push(`• ${r.text}`); }
     if (st.total) lines.push(`סך הכול ${st.total} פניות, ${st.won} נסגרו (${st.conversion}%).${st.channels[0] ? ` הכי הרבה פניות מ${LEAD_CHANNEL_HE[st.channels[0].channel]}.` : ""}`);
     ctx.emit({ t: "link", ...PAGES.leads });
+  } else if (/השוק|בשוק|סקירת שוק|מגמ|דגמים|יצרנ/.test(last) && !/תמצא|חפש|מחפש/.test(last)) {
+    ctx.emit({ t: "status", text: STATUS.market_overview });
+    const data = await cachedMarket();
+    const h = headline(data, null, !!ctx.dealer.is_demo);
+    lines.push(`בשוק עכשיו ${data.total.toLocaleString("he-IL")} מודעות, מחיר מבוקש חציוני ${ils(data.median)}. ${h.opps} הזדמנויות לפחות 7% מתחת לשווי השוק, ${h.dropOpps} מהן כבר הורידו מחיר.`);
+    for (const t of insights(data, h, null, !!ctx.dealer.is_demo).slice(0, 3)) lines.push(`• ${t.text}`);
+    lines.push("המחירים הם מחירים מבוקשים במודעות, לא מחירי מכירה.");
+    ctx.emit({ t: "link", ...PAGES.market });
   } else if (/פרסום|מודע|לפרסם|ערוצ/.test(last)) {
     ctx.emit({ t: "status", text: STATUS.list_my_cars });
     const stock = (await cars(ctx)).filter((c) => ["ready", "published", "prep"].includes(c.status));
