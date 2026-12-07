@@ -11,6 +11,7 @@ import { sellScore } from "./sellability";
 import { parseBuyBox } from "./parseBuyBox";
 import { CAR_STATUS_HE, carProfit, type CarStatus, type DealerCar } from "./dealerTypes";
 import { carAlerts, planBudget } from "./prepPlan";
+import { channelDef, marketingTips, type ChannelKey, type Marketing } from "./marketing";
 import { ils, makeHe } from "./i18n";
 import type { DealerRecord } from "./dealer";
 
@@ -22,7 +23,7 @@ import type { DealerRecord } from "./dealer";
 
 export interface AgentTurn { role: "user" | "assistant"; text: string }
 
-export type ProposalKind = "track_deal" | "mark_bought" | "set_status" | "add_task" | "update_settings";
+export type ProposalKind = "track_deal" | "mark_bought" | "set_status" | "add_task" | "update_settings" | "update_price";
 export interface Proposal { id: string; kind: ProposalKind; title: string; lines: string[]; payload: Record<string, unknown> }
 export interface AgentDeal {
   id: string; title: string; make: string; model: string; year: number; km: number; hand?: number; city?: string; price: number;
@@ -59,6 +60,7 @@ What you can do, always through tools:
 - Read the dealer's car files (list_my_cars), including each car's prep budget (estimate vs paid) and alerts: prep delays, budget overruns, long stays in stock with a computed price suggestion. When asked what needs attention, lead with these alerts.
 - Read business performance and settings (business_overview).
 - Propose changes: track a deal, mark a car bought, move a car to another stage, add a prep task, change business settings. These tools do NOT carry anything out: they show the dealer an approval card. After proposing, say what you proposed and that it waits for their approval. Never say it was done.
+- Publishing: list_my_cars shows each car's channels (status per channel; simulated means a demo action that reached no real service) and recommendations. Never claim views or reach you were not given. Ads are written and published in the publishing center (open_page publish with the car_id); nothing is posted outside without the dealer's approval there.
 - Point to a screen (open_page) when the dealer should continue there. A car found outside the feed (a link, screenshot or description) is added on the add_deal screen; photos, defects and repair costs for a car file are on its inspection screen (open it with open_page inspect and the car_id).
 
 Rules:
@@ -91,9 +93,10 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
   { eager_input_streaming: true, name: "propose_track_deal", description: "Propose adding a listing from search results to the dealer's tracked deals. Shows an approval card.", input_schema: { type: "object", properties: { listing_id: { type: "string" } }, required: ["listing_id"] } },
   { eager_input_streaming: true, name: "propose_mark_bought", description: "Propose marking a car as bought at a price (a tracked car file id, or a listing id). Shows an approval card.", input_schema: { type: "object", properties: { car_id: { type: "string" }, listing_id: { type: "string" }, price: { type: "integer" } }, required: ["price"] } },
   { eager_input_streaming: true, name: "propose_set_status", description: "Propose moving a car file to another stage. sold needs sold_price.", input_schema: { type: "object", properties: { car_id: { type: "string" }, status: { type: "string", enum: ["bought", "prep", "ready", "published", "sold"] }, sold_price: { type: "integer" } }, required: ["car_id", "status"] } },
+  { eager_input_streaming: true, name: "propose_update_price", description: "Propose a new asking price for a car in stock (e.g. after a price suggestion in its alerts). Shows an approval card. Updating the live ads on each channel is then done in the publishing center.", input_schema: { type: "object", properties: { car_id: { type: "string" }, price: { type: "integer" } }, required: ["car_id", "price"] } },
   { eager_input_streaming: true, name: "propose_add_task", description: "Propose adding a preparation task (test, service, bodywork, detailing...) with a cost to a car file.", input_schema: { type: "object", properties: { car_id: { type: "string" }, label: { type: "string" }, cost: { type: "integer" } }, required: ["car_id", "label"] } },
   { eager_input_streaming: true, name: "propose_update_settings", description: "Propose changing business settings.", input_schema: { type: "object", properties: { target_profit: { type: "integer" }, target_days: { type: "integer" }, monthly_sales: { type: "integer" }, finance_rate_pct: { type: "number" }, daily_cost: { type: "integer" } } } },
-  { eager_input_streaming: true, name: "open_page", description: "Show the dealer a button to a screen.", input_schema: { type: "object", properties: { page: { type: "string", enum: [...Object.keys(PAGES), "inspect"] }, car_id: { type: "string", description: "For inspect" }, listing_id: { type: "string", description: "For calculator: open it on this listing" } }, required: ["page"] } },
+  { eager_input_streaming: true, name: "open_page", description: "Show the dealer a button to a screen.", input_schema: { type: "object", properties: { page: { type: "string", enum: [...Object.keys(PAGES), "inspect", "publish"] }, car_id: { type: "string", description: "For inspect and publish (the car's publishing center)" }, listing_id: { type: "string", description: "For calculator: open it on this listing" } }, required: ["page"] } },
 ];
 
 export interface Ctx {
@@ -226,6 +229,10 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: Ctx): 
             bought_price: c.bought_price ?? undefined, target_price: c.target_price ?? undefined, planned_profit: p.planned ?? undefined, actual_profit: p.actual ?? undefined,
             open_tasks: c.tasks.filter((t) => !t.done).map((t) => t.label),
             prep_budget: c.tasks.length ? (({ estimate, spent, overrun, forecast }) => ({ estimate, paid_so_far: spent, over_budget: overrun > 0 ? overrun : 0, expected_total: forecast }))(planBudget(c.tasks)) : undefined,
+            publishing: c.status !== "tracking" && c.status !== "sold" ? {
+              channels: Object.fromEntries(Object.entries(((c.marketing ?? {}) as Marketing).channels ?? {}).map(([k, v]) => [k, { status: v?.status, simulated: v?.simulated || undefined, price_shown: v?.price ?? undefined }])),
+              tips: marketingTips(c).map((t) => t.text),
+            } : undefined,
             alerts: carAlerts(c, { targetDays: biz.target_days, targetProfit: biz.target_profit }).map((a) => ({ type: a.key, text: a.text, price_suggestion: a.suggestion ? { new_price: a.suggestion.price, drop: a.suggestion.drop, profit_after: a.suggestion.profitAfter, note: "a suggestion to consider, not a rule" } : undefined })), days_in_stock: c.status !== "tracking" && c.status !== "sold" ? daysSince(c.bought_at) : undefined,
             asking_when_tracked: c.source?.price,
             repairs_from_inspection: (c.analysis as { repairs?: { include: boolean; cost: number }[] } | null)?.repairs?.filter((r) => r.include).reduce((t, r) => t + r.cost, 0),
@@ -275,6 +282,19 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: Ctx): 
       if (sold) { lines.push(`מחיר מכירה ${ils(sold)}`); const p = carProfit({ ...c, sold_price: sold }); if (p.actual !== null) lines.push(`רווח לפני מס ${ils(p.actual)}`); }
       return propose(ctx, "set_status", `העברת שלב: ${title(c)}`, lines, { car_id: c.id, status, sold_price: sold });
     }
+    case "propose_update_price": {
+      const c = (await cars(ctx)).find((x) => x.id === str(input.car_id));
+      if (!c) throw new Error("Unknown car_id. Use list_my_cars.");
+      if (c.status === "sold" || c.status === "tracking") throw new Error("Only cars in stock have an asking price to update.");
+      const price = int(input.price);
+      if (!price || price < 1000) throw new Error("price is required");
+      const p = carProfit({ ...c, target_price: price });
+      const lines = [`${c.target_price ? ils(c.target_price) : "ללא מחיר"} ← ${ils(price)}`];
+      if (p.planned !== null) lines.push(`רווח צפוי אחרי השינוי ${ils(p.planned)}`);
+      const active = Object.entries(((c.marketing ?? {}) as Marketing).channels ?? {}).filter(([, v]) => v?.status === "active").map(([k]) => channelDef(k as ChannelKey).label);
+      if (active.length) lines.push(`אחרי האישור: עדכון המודעות (${active.join(", ")}) במרכז הפרסום`);
+      return propose(ctx, "update_price", `עדכון מחיר: ${title(c)}`, lines, { car_id: c.id, price, old: c.target_price ?? null });
+    }
     case "propose_add_task": {
       const c = (await cars(ctx)).find((x) => x.id === str(input.car_id));
       if (!c) throw new Error("Unknown car_id. Use list_my_cars.");
@@ -296,6 +316,11 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: Ctx): 
       return propose(ctx, "update_settings", "עדכון הגדרות העסק", lines, { patch });
     }
     case "open_page": {
+      if (str(input.page) === "publish") {
+        const c = str(input.car_id) ? (await cars(ctx)).find((x) => x.id === str(input.car_id)) : undefined;
+        ctx.emit({ t: "link", href: c ? `/dealer/publish?car=${c.id}` : "/dealer/publish", label: c ? `מרכז פרסום: ${title(c)}` : "מרכז פרסום" });
+        return JSON.stringify({ shown: true });
+      }
       if (str(input.page) === "inspect") {
         const c = (await cars(ctx)).find((x) => x.id === str(input.car_id));
         if (!c) throw new Error("inspect needs a car_id from list_my_cars");
@@ -315,7 +340,7 @@ async function runTool(name: string, input: Record<string, unknown>, ctx: Ctx): 
 
 const STATUS: Record<string, string> = {
   search_deals: "מחפש עסקאות בשוק…", analyze_car: "מנתח את הרכב…", list_my_cars: "בודק את תיקי הרכבים…", business_overview: "בודק את נתוני העסק…",
-  propose_track_deal: "מכין הצעה לאישור…", propose_mark_bought: "מכין הצעה לאישור…", propose_set_status: "מכין הצעה לאישור…", propose_add_task: "מכין הצעה לאישור…", propose_update_settings: "מכין הצעה לאישור…", open_page: "…",
+  propose_track_deal: "מכין הצעה לאישור…", propose_mark_bought: "מכין הצעה לאישור…", propose_set_status: "מכין הצעה לאישור…", propose_add_task: "מכין הצעה לאישור…", propose_update_settings: "מכין הצעה לאישור…", propose_update_price: "מכין הצעה לאישור…", open_page: "…",
 };
 
 export async function dealerAgent(history: AgentTurn[], dealer: DealerRecord, token: string, page: string | undefined, emit: (e: AgentEvent) => void) {
@@ -384,6 +409,17 @@ export async function fallbackAgent(history: AgentTurn[], ctx: Ctx) {
       }
     }
     ctx.emit({ t: "link", ...PAGES.inventory });
+  } else if (/פרסום|מודע|לפרסם|ערוצ/.test(last)) {
+    ctx.emit({ t: "status", text: STATUS.list_my_cars });
+    const stock = (await cars(ctx)).filter((c) => ["ready", "published", "prep"].includes(c.status));
+    if (!stock.length) lines.push("אין כרגע רכבים מוכנים לפרסום.");
+    for (const c of stock.slice(0, 6)) {
+      const ch = ((c.marketing ?? {}) as Marketing).channels ?? {};
+      const active = Object.entries(ch).filter(([, v]) => v?.status === "active").map(([k, v]) => `${channelDef(k as ChannelKey).label}${v?.simulated ? " (הדמיה)" : ""}`);
+      const tip = marketingTips(c)[0];
+      lines.push(`• **${title(c)}**: ${active.length ? `פעיל ב${active.join(", ")}` : "עדיין לא מפורסם"}.${tip ? ` ${tip.text}` : ""}`);
+    }
+    ctx.emit({ t: "link", href: "/dealer/publish", label: "מרכז פרסום" });
   } else if (/העסק|בעסק|רווח|הכנסות|ביצועים|מלאי|תקורה|הוצאות/.test(last) && !/עסקה|עסקאות|מחפש|חפש|תמצא|מעקב/.test(last)) {
     ctx.emit({ t: "status", text: STATUS.business_overview });
     const s = businessStats(await cars(ctx));

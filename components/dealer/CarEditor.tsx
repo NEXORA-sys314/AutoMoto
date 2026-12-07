@@ -5,6 +5,8 @@ import { supabase } from "@/lib/supabaseBrowser";
 import { COST_PRESETS } from "@/lib/flip";
 import { CAR_STATUS_HE, carProfit, carTitle, newTaskId, prepCost, type CarStatus, type DealerCar, type PrepTask } from "@/lib/dealerTypes";
 import { PREP_GROUPS, buildPlan, carAlerts, daysInStock, groupOf, nextTask, planBudget, profitAtPurchase } from "@/lib/prepPlan";
+import { PUB_STATUS_HE, channelDef, withChannel, type ChannelAccounts, type ChannelKey, type Marketing } from "@/lib/marketing";
+import { removeEverywhereOnSale } from "./publishing";
 import { nearTermRisks, repairsTotal, type CarAnalysis } from "@/lib/repairs";
 import { MAKE_HE, ils, makeHe } from "@/lib/i18n";
 import { X } from "../Icons";
@@ -136,7 +138,11 @@ export default function CarEditor({ car, dealer, leads, settings, onClose, onSav
     const d = await res.json().catch(() => ({}));
     if (!res.ok) return setPub({ err: d.error ?? "הפרסום נכשל" });
     setPub({ preview: !!d.preview });
-    onPatch(action === "publish" ? { status: "published", public_id: d.listingId ?? car!.public_id } : { status: "ready", public_id: null });
+    const now = new Date().toISOString();
+    const marketing = withChannel(car!.marketing as Marketing, "automoto",
+      action === "publish" ? { status: "active", price: car!.target_price ?? null, publishedAt: now, simulated: !!d.preview, text: car!.description ?? undefined } : { status: "removed", removedAt: now },
+      { action: action === "publish" ? "publish" : "remove", ok: true, msg: action === "publish" ? (d.preview ? "הדמיה: הרכב סומן כמפורסם, לא עלה לאתר" : "פורסם באתר") : "הוסר מהאתר", simulated: !!d.preview }) as Record<string, unknown>;
+    onPatch(action === "publish" ? { status: "published", public_id: d.listingId ?? car!.public_id, marketing } : { status: "ready", public_id: null, marketing });
   }
 
   const missing = [
@@ -188,7 +194,11 @@ export default function CarEditor({ car, dealer, leads, settings, onClose, onSav
             const price = n(soldPrice);
             if (!price) return;
             if (car.public_id) await publish("unpublish");
-            onPatch({ status: "sold", sold_price: price, sold_at: new Date().toISOString().slice(0, 10) });
+            // The sale takes the car down from every channel it was advertised on.
+            const { data: biz } = await supabase()!.from("automoto_business").select("channels").maybeSingle();
+            const off = removeEverywhereOnSale(car, dealer, (biz?.channels as ChannelAccounts) ?? {});
+            onPatch({ status: "sold", sold_price: price, sold_at: new Date().toISOString().slice(0, 10), marketing: off.marketing as Record<string, unknown> });
+            if (off.manual.length) alert(`הרכב נמכר. צריך להוריד ידנית את המודעה ב: ${off.manual.map((k) => channelDef(k).label).join(", ")}`);
             setSelling(false);
           }}>
             <label className="field"><span>בכמה נמכר? (₪)</span><input autoFocus inputMode="numeric" value={soldPrice} onChange={(e) => setSoldPrice(fmt(n(e.target.value)))} /></label>
@@ -364,6 +374,14 @@ export default function CarEditor({ car, dealer, leads, settings, onClose, onSav
             {car.target_price ? ` · מחיר מבוקש ${ils(car.target_price)}` : ""}
             {" · "}{leads > 0 ? <Link href="/dealer/leads" className="textlink">{leads} פניות על הרכב</Link> : "אין פניות עדיין"}
           </p>
+          {(() => {
+            const ch = ((car.marketing ?? {}) as Marketing).channels ?? {};
+            const keys = (Object.keys(ch) as ChannelKey[]).filter((k) => ch[k]!.status !== "draft");
+            return keys.length > 0 && (
+              <ul className="cf__chs">{keys.map((k) => <li key={k}><b>{channelDef(k).label}</b> <span className={`pch__st pch__st--${ch[k]!.status}`}>{PUB_STATUS_HE[ch[k]!.status]}{ch[k]!.simulated ? " · הדמיה" : ""}</span></li>)}</ul>
+            );
+          })()}
+          {!sold && <Link href={`/dealer/publish?car=${car.id}`} className="btn btn--ghost btn--sm">מרכז פרסום: מודעות ליד2, פייסבוק, אינסטגרם ווואטסאפ</Link>}
           {(car.status === "ready" || car.status === "prep") && (
             <div className="editor__pub">
               {dealer.is_demo && <p className="demo-note">בחשבון הדמיה הפרסום מדומה: הרכב יעבור ל"מפורסם", אבל לא יופיע לקונים באתר.</p>}

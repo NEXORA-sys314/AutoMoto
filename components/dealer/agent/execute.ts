@@ -1,10 +1,13 @@
 "use client";
 import { supabase } from "@/lib/supabaseBrowser";
 import { logAction } from "@/lib/actions";
-import { newTaskId, type PrepTask } from "@/lib/dealerTypes";
+import { newTaskId, type DealerCar, type PrepTask } from "@/lib/dealerTypes";
 import type { Proposal } from "@/lib/dealerAgent";
 import { trackDeal, type TrackableDeal } from "../track";
 import { saveBusiness } from "../businessClient";
+import { removeEverywhereOnSale } from "../publishing";
+import { dealerFetch, type Dealer } from "../useDealer";
+import type { ChannelAccounts } from "@/lib/marketing";
 
 /**
  * Carries out a proposal the dealer approved, in the browser with the dealer's own session
@@ -35,7 +38,19 @@ export async function executeProposal(p: Proposal): Promise<{ ok: boolean; messa
       case "set_status": {
         const id = String(p.payload.car_id);
         const sold = p.payload.status === "sold";
-        const { error } = await sb.from("automoto_dealer_cars").update({ status: p.payload.status, ...(sold ? { sold_price: Number(p.payload.sold_price), sold_at: now.slice(0, 10) } : {}), updated_at: now }).eq("id", id);
+        let extra: Record<string, unknown> = {};
+        if (sold) {
+          // A sale takes the car down everywhere, as when it is marked sold by hand.
+          const [{ data: car }, { data: biz }] = await Promise.all([
+            sb.from("automoto_dealer_cars").select("*").eq("id", id).single(),
+            sb.from("automoto_business").select("channels").maybeSingle(),
+          ]);
+          if (car?.public_id) await dealerFetch("/api/dealer/publish", { carId: id, action: "unpublish" });
+          const accounts = (biz?.channels as ChannelAccounts) ?? {};
+          const demo = Object.values(accounts).some((a) => a?.simulated);
+          if (car) extra = { marketing: removeEverywhereOnSale(car as DealerCar, { is_demo: demo } as Dealer, accounts).marketing };
+        }
+        const { error } = await sb.from("automoto_dealer_cars").update({ status: p.payload.status, ...(sold ? { sold_price: Number(p.payload.sold_price), sold_at: now.slice(0, 10), ...extra } : {}), updated_at: now }).eq("id", id);
         if (error) throw error;
         await log(id);
         return { ok: true, message: "השלב עודכן", href: `/dealer/inventory?car=${id}` };
@@ -49,6 +64,14 @@ export async function executeProposal(p: Proposal): Promise<{ ok: boolean; messa
         if (error) throw error;
         await log(id);
         return { ok: true, message: "המשימה נוספה", href: `/dealer/inventory?car=${id}` };
+      }
+      case "update_price": {
+        const id = String(p.payload.car_id);
+        const price = Number(p.payload.price);
+        const { error } = await sb.from("automoto_dealer_cars").update({ target_price: price, updated_at: now }).eq("id", id);
+        if (error) throw error;
+        await log(id);
+        return { ok: true, message: "המחיר עודכן בתיק הרכב. לעדכון המודעות בכל הערוצים:", href: `/dealer/publish?car=${id}` };
       }
       case "update_settings": {
         const { error } = await saveBusiness(sb, p.payload.patch as Record<string, number>);

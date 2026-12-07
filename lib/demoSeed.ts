@@ -35,6 +35,16 @@ const day = (n: number) => new Date(Date.now() - n * 86400000).toISOString().sli
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3600e3).toISOString();
 const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(10, 0, 0, 0); return d.toISOString(); };
 
+/** Demo publishing record: the given channels active since `daysAgo`, all simulated (nothing was posted anywhere). */
+function demoMarketing(price: number, daysAgo: number, channels: string[]) {
+  const at = new Date(Date.now() - daysAgo * 86400000).toISOString();
+  const label: Record<string, string> = { automoto: "אתר AutoMoto", yad2: "יד2", facebook: "פייסבוק" };
+  return {
+    channels: Object.fromEntries(channels.map((k) => [k, { status: "active", price, publishedAt: at, simulated: true }])),
+    history: channels.map((k) => ({ at, channel: k, action: "publish", ok: true, msg: `הדמיה: פורסם ב${label[k]}`, simulated: true })),
+  };
+}
+
 export function demoCars(): Partial<DealerCar>[] {
   // Planned profit as it was at purchase: target price less purchase and the prep estimate.
   return demoRows().map((c) => ({ ...c, planned_profit: (c.target_price ?? 0) - (c.bought_price ?? 0) - (c.tasks ?? []).reduce((s, t) => s + t.cost, 0) }));
@@ -57,10 +67,12 @@ function demoRows(): Partial<DealerCar>[] {
     { make: "Kia", model: "Sportage", year: 2016, km: 134000, hand: 3, plate: "61-224-35", color: "שחור", gearbox: "automatic", city: "נהריה", photos: PHOTOS.sportage,
       bought_price: 52000, target_price: 64900, planned_profit: 7000, bought_at: day(38), status: "published",
       description: "קיה ספורטז׳ 2016, אוטומט, שמורה, טסט לשנה, טיפולים במוסך מורשה.",
+      marketing: demoMarketing(64900, 36, ["automoto", "yad2"]),
       tasks: [t("test", true, undefined, 600), t("polish", true, undefined, 450), t("brakes", true, undefined, 950), t("ads", true, undefined, 200)] },
     { make: "Peugeot", model: "208", year: 2020, km: 52000, hand: 1, plate: "209-45-701", color: "לבן", gearbox: "automatic", city: "קריות", photos: PHOTOS.p208,
       bought_price: 49000, target_price: 58900, planned_profit: 6000, bought_at: day(18), status: "published",
       description: "פיג׳ו 208 2020, יד ראשונה, 52 אלף ק״מ, מצב מצוין.",
+      marketing: demoMarketing(58900, 15, ["automoto", "facebook"]),
       tasks: [t("wash", true), t("polish", true), t("ads", true)] },
     { make: "Nissan", model: "Qashqai", year: 2018, km: 112000, hand: 2, plate: "88-731-52", color: "אפור", gearbox: "automatic", city: "חיפה", photos: PHOTOS.qashqai,
       bought_price: 58000, target_price: 69900, planned_profit: 7000, bought_at: day(30), status: "sold", sold_price: 68500, sold_at: day(4),

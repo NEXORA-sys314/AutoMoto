@@ -8,6 +8,7 @@ import Inventory from "./Inventory";
 import Leads from "./Leads";
 import AgentChat from "./agent/AgentChat";
 import AgentBubble from "./agent/AgentBubble";
+import PublishCenter from "./PublishCenter";
 import Inspection from "./Inspection";
 import AddDeal from "./AddDeal";
 
@@ -21,6 +22,7 @@ type Props =
   | { view: "leads" }
   | { view: "agent" }
   | { view: "inspect"; carId?: string }
+  | { view: "publish"; carId?: string }
   | { view: "add"; index: Record<string, string[]> };
 
 export default function DealerArea(props: Props) {
@@ -53,6 +55,7 @@ export default function DealerArea(props: Props) {
             </>
           )}
           {props.view === "inspect" && <Inspection dealer={dealer} carId={props.carId} />}
+          {props.view === "publish" && <PublishCenter dealer={dealer} carId={props.carId} />}
           {props.view === "add" && <AddDeal dealer={dealer} index={props.index} />}
           {props.view !== "agent" && <AgentBubble demo={!!dealer.is_demo} />}
           {props.view === "calculator" && (

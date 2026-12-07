@@ -39,6 +39,8 @@ export interface DealerCar {
   overrides?: Record<string, unknown>;
   /** The assumptions the deal was calculated with, frozen when it closes. */
   assumptions?: Record<string, unknown> | null;
+  /** Publishing center: per-channel ads and statuses, and the action log (see lib/marketing). */
+  marketing?: Record<string, unknown> | null;
   created_at: string; updated_at: string;
 }
 
