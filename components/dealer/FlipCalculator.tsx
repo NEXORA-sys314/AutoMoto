@@ -8,6 +8,8 @@ import { logAction } from "@/lib/actions";
 import { supabase } from "@/lib/supabaseBrowser";
 import { newTaskId } from "@/lib/dealerTypes";
 import { dealerFetch } from "./useDealer";
+import SellIndex from "./SellIndex";
+import type { SellInput } from "@/lib/sellability";
 import ValueChart, { type Point } from "@/components/ValueChart";
 import MarketChart from "@/components/MarketChart";
 import type { MakeInsight } from "@/lib/insights";
@@ -21,6 +23,7 @@ interface FlipData {
   value: { estimate: number; low: number; high: number; floor: number; recommended: number; comparables: number; basis: string; newPrice?: number; newPriceYear?: number; adjustments: { label: string; pct: number }[] };
   liquidity: Liquidity;
   points: Point[];
+  sellIn?: SellInput;
 }
 
 const YEARS = Array.from({ length: 25 }, (_, i) => new Date().getFullYear() - i);
@@ -225,10 +228,12 @@ export default function FlipCalculator({ index, listingId, market }: { index: Re
               <label className="field"><span>תמכרו ב־ (₪)</span><input inputMode="numeric" value={numFmt(sale)} onChange={(e) => setSale(n(e.target.value))} /></label>
               <p className="muted">הצענו מחיר מושך, מעט מתחת לשווי השוק ({ils(d.value.estimate)}), כדי שהרכב יימכר מהר.</p>
               {d.value.adjustments.length > 0 && <p className="muted">כולל: {d.value.adjustments.map((a) => `${a.label} (${a.pct > 0 ? "+" : ""}${a.pct}%)`).join(" · ")}</p>}
-              <div className={`flip__speed flip__speed--${d.liquidity.speed}`}>
-                <b>{SPEED_HE[d.liquidity.speed]}</b>
-                <span>{d.liquidity.supply} רכבים דומים בשוק{d.liquidity.medianDaysListed !== null ? ` · מודעה דומה באוויר בממוצע ${d.liquidity.medianDaysListed} ימים` : ""}</span>
-              </div>
+              {d.sellIn ? <div className="flip__sell"><SellIndex input={d.sellIn} sample={d.listing?.sample} open /></div> : (
+                <div className={`flip__speed flip__speed--${d.liquidity.speed}`}>
+                  <b>{SPEED_HE[d.liquidity.speed]}</b>
+                  <span>{d.liquidity.supply} רכבים דומים בשוק</span>
+                </div>
+              )}
               {d.listing && (
                 <label className="field"><span>מחיר שתשלמו בפועל (₪)</span><input inputMode="numeric" value={numFmt(ask)} onChange={(e) => setAsk(n(e.target.value))} /></label>
               )}

@@ -5,7 +5,7 @@ import type { Region } from "./types";
 /** What a dealer is looking for, as the deal hunt's filters. Models are canonKey()s ("kia|picanto"). */
 export interface ParsedBox {
   maxPrice?: number; minPrice?: number; makes?: string[]; models?: string[]; minYear?: number; maxYear?: number; maxKm?: number;
-  regions?: Region[]; privateOnly?: boolean; minGapPct?: number; sort?: "roi" | "profit" | "pct" | "new";
+  regions?: Region[]; privateOnly?: boolean; minGapPct?: number; sort?: "roi" | "profit" | "pct" | "new" | "sell"; minSell?: number;
 }
 
 const REGIONS: [RegExp, Region][] = [
@@ -56,7 +56,9 @@ export function parseBuyBox(text: string, index: Record<string, string[]>): Pars
   const regions = REGIONS.filter(([re]) => re.test(t)).map(([, r]) => r);
   if (regions.length) box.regions = regions;
   if (/פרטי|פרטיים|private/i.test(t)) box.privateOnly = true;
-  if (/הכי משתלם|תשואה|roi/i.test(t)) box.sort = "roi";
+  if (/סחיר|נמכר(?:ים)? מהר|מהיר(?:ים)? למכירה/.test(t)) box.minSell = 55;
+  if (/הכי סחיר/.test(t)) box.sort = "sell";
+  else if (/הכי משתלם|תשואה|roi/i.test(t)) box.sort = "roi";
   else if (/הכי חדש|אחרונ|newest/i.test(t)) box.sort = "new";
   else if (/רווח (?:הכי )?גבוה|הכי הרבה רווח/.test(t)) box.sort = "profit";
 

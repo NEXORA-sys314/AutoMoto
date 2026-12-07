@@ -81,7 +81,8 @@ export function normalizeFreesbeCar(c: Obj, links: Map<string, string> = new Map
   const trim = str(c.carZoneFinishedLevelName);
 
   return {
-    id: `fz-${id}`,
+    // The numeric id changes whenever Freesbe re-lists the car (daily); the document id stays with the car.
+    id: `fz-${doc}`,
     source: "web",
     sourceHost: "freesbe.com",
     sourceUrl: url,

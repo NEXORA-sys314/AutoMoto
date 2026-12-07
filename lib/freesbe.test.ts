@@ -8,7 +8,7 @@ const CAR = {"id": 5791652, "documentId": "hj33399tkj9yjhk8ylm29bvx", "name": "F
 test("Freesbe car normalizes with website price, list price as previous, photos and link", () => {
   const l = normalizeFreesbeCar(CAR)!;
   assert.ok(l);
-  assert.equal(l.id, "fz-5791652");
+  assert.equal(l.id, "fz-hj33399tkj9yjhk8ylm29bvx"); // the stable document id, not the daily numeric id
   assert.equal(l.make, "Chery");
   assert.equal(l.model, "FX");
   assert.equal(l.year, 2024);

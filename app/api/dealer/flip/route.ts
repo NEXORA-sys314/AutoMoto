@@ -4,6 +4,9 @@ import { approvedDealer } from "@/lib/dealer";
 import { getPool } from "@/lib/pool";
 import { valueCar } from "@/lib/valuation";
 import { liquidityFor } from "@/lib/flip";
+import { cachedHistory } from "@/lib/dealCache";
+import { statsFor } from "@/lib/marketHistory";
+import { similarIndex, type SellInput } from "@/lib/sellability";
 import { commonsPage, isShowcaseId, showcaseListings, showcasePhotos } from "@/lib/showcase";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +46,15 @@ export async function POST(req: Request) {
   const others = listing ? pool.filter((l) => l.id !== listing!.id) : pool;
   const v = valueCar(car, others);
   if (!v) return NextResponse.json({ error: "אין מספיק רכבים דומים בשוק כדי להעריך את הדגם הזה." }, { status: 404 });
+  // Sellability against similar cars, at the asking price (or the recommended price for a described car).
+  const hist = await cachedHistory().catch(() => null);
+  const sim = similarIndex(pool)({ ...car, id: listing?.id });
+  const sellIn: SellInput = {
+    price: listing?.price ?? v.recommended, estimate: v.estimate, supply: sim.supply, medianDaysListed: sim.medianDaysListed,
+    history: hist ? statsFor(new Map(hist.stats), car) : null, historyDays: hist?.historyDays,
+  };
   return NextResponse.json({
+    sellIn,
     listing: listing && {
       id: listing.id, title: listing.title, make: listing.make, model: listing.model, year: listing.year, km: listing.km, hand: listing.hand,
       price: listing.price, city: listing.city, imageUrl: listing.imageUrl ?? listing.images?.[0], sourceUrl: listing.sourceUrl, testValidUntil: listing.testValidUntil,

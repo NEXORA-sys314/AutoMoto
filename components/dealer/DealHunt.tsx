@@ -8,6 +8,8 @@ import { canonKey } from "@/lib/carNames";
 import type { Region } from "@/lib/types";
 import { dealerFetch } from "./useDealer";
 import { trackDeal, trackedIds } from "./track";
+import SellIndex from "./SellIndex";
+import type { SellInput } from "@/lib/sellability";
 
 interface Item {
   id: string; title: string; make: string; model: string; year: number; km: number; hand?: number; price: number;
@@ -17,12 +19,15 @@ interface Item {
   speed: Liquidity["speed"]; medianDaysListed: number | null; suspicious?: boolean; floor?: number;
   /** A sample listing of the demo account: it has no public car page, so links go to the calculator. */
   sample?: boolean;
+  sell: number; sellIn: SellInput; drop?: { from: number; pct: number }; republished?: { prevPrice: number; gapDays: number };
 }
 interface Summary { count: number; avgBuy: number; avgSale: number; avgPrep: number; avgNet: number; avgRoi: number }
 
 export interface BuyBox {
   maxPrice?: number; minPrice?: number; makes?: string[]; models?: string[]; minYear?: number; maxYear?: number; maxKm?: number;
-  regions?: Region[]; privateOnly?: boolean; minGapPct?: number; sort?: "roi" | "profit" | "pct" | "new";
+  regions?: Region[]; privateOnly?: boolean; minGapPct?: number; sort?: "roi" | "profit" | "pct" | "new" | "sell";
+  /** Lowest sellability index to show (0–100). */
+  minSell?: number;
 }
 
 const DEFAULT: BuyBox = { privateOnly: false, minGapPct: 7, sort: "roi" };
@@ -159,7 +164,7 @@ export default function DealHunt({ index, compact = false, demo = false }: { ind
   function runAsk(e: React.FormEvent) { e.preventDefault(); send(ask); }
   const toggle = <T,>(arr: T[] | undefined, v: T) => (arr?.includes(v) ? arr.filter((x) => x !== v) : [...(arr ?? []), v]);
   // Filters in use, shown on the folded filter button.
-  const activeCount = [box.minPrice, box.maxPrice, box.minYear, box.maxYear, box.maxKm, box.makes?.length, box.regions?.length, box.privateOnly].filter(Boolean).length;
+  const activeCount = [box.minPrice, box.maxPrice, box.minYear, box.maxYear, box.maxKm, box.makes?.length, box.regions?.length, box.privateOnly, box.minSell].filter(Boolean).length;
   const newCount = lastVisit.current ? items.filter((i) => new Date(i.seenAt).getTime() > lastVisit.current).length : 0;
 
   return (
@@ -179,6 +184,7 @@ export default function DealHunt({ index, compact = false, demo = false }: { ind
               <option value="profit">רווח נקי גבוה</option>
               <option value="pct">הכי מתחת לשוק (%)</option>
               <option value="new">הכי חדשים</option>
+              <option value="sell">הכי סחיר</option>
             </select>
           </label>
           <div className="seg" role="group" aria-label="תצוגה">
@@ -243,6 +249,11 @@ export default function DealHunt({ index, compact = false, demo = false }: { ind
               {[5, 7, 10, 15, 20].map((p) => <option key={p} value={p}>{p}%</option>)}
             </select>
           </label>
+          <label className="field"><span>סחירות מינימלית</span>
+            <select value={box.minSell ?? ""} onChange={(e) => update({ minSell: n(e.target.value) })}>
+              <option value="">הכול</option><option value="35">בינונית ומעלה (35+)</option><option value="55">טובה ומעלה (55+)</option><option value="75">גבוהה (75+)</option>
+            </select>
+          </label>
           <label className="field"><span>יצרנים</span>
             <select value="" onChange={(e) => e.target.value && toggleMake(e.target.value)}>
               <option value="">הוספת יצרן…</option>
@@ -299,13 +310,14 @@ export default function DealHunt({ index, compact = false, demo = false }: { ind
                   <div className="hunt-card__tags">
                     {isNew && <span className="tag tag--new">חדש</span>}
                     <span className="hunt-card__ago">{ago(it.seenAt)}</span>
-                    {it.previousPrice && it.previousPrice > it.price && <span className="tag">ירד במחיר</span>}
+                    {it.drop ? <span className="tag" title={`המחיר הראשון שראינו: ${ils(it.drop.from)}`}>ירד במחיר {it.drop.pct}%</span> : it.previousPrice && it.previousPrice > it.price ? <span className="tag">ירד במחיר</span> : null}
+                    {it.republished && <span className="tag tag--info" title={`מודעה דומה (אותו דגם, שנה, ק״מ ואזור) ירדה ${it.republished.gapDays ? `${it.republished.gapDays} ימים` : "זמן קצר"} לפני שזו עלתה, במחיר ${ils(it.republished.prevPrice)}`}>פורסם מחדש</span>}
                     {it.sellerType === "dealer" && <span className="tag">סוחר</span>}
                     {it.suspicious && <span className="tag tag--warn" title={it.floor ? `נמוך מהמחיר הסביר הנמוך בשוק (${ils(it.floor)})` : undefined}>מחיר חשוד – לבדוק לפני קנייה</span>}
                   </div>
                   <h3><Link href={carHref}>{makeHe(it.make)} {it.model} {it.year}</Link></h3>
                   <p className="muted">{kmFmt(it.km)}{it.hand ? ` · יד ${it.hand}` : ""}{it.city ? ` · ${it.city}` : ""}</p>
-                  <p className={`hunt-card__speed flip__speed--${it.speed}`}>{SPEED_HE[it.speed]}{it.medianDaysListed !== null ? ` · ${it.medianDaysListed} ימים בממוצע` : ""}</p>
+                  {it.sellIn ? <SellIndex input={it.sellIn} sample={it.sample} /> : <p className={`hunt-card__speed flip__speed--${it.speed}`}>{SPEED_HE[it.speed]}</p>}
                 </div>
                 <div className="hunt-card__money">
                   <div><span>מבוקש</span><b className="num">{ils(it.price)}</b></div>
@@ -342,6 +354,7 @@ const GREETING =
 
 /** Short answers to questions about what the screen shows. */
 const FAQ: [RegExp, string][] = [
+  [/סחיר/, "מדד הסחירות (0–100) מעריך כמה קל ומהר יהיה למכור את הרכב ביחס לרכבים דומים: ביקוש (כמה מודעות דומות ירדו לאחרונה), מחיר ביחס לשוק, כמה רכבים מתחרים מוצעים עכשיו וכמה זמן מודעות דומות באוויר. הוא לא מודד רווח ולא מבטיח מכירה. לחצו על המדד בכרטיס כדי לראות את הפירוט, ובסינון אפשר לבחור סחירות מינימלית."],
   [/רווח|מחושב|נקי|להרוויח/, "רווח נקי משוער = מחיר המכירה הצפוי (3% מתחת לשווי השוק) פחות המחיר המבוקש ופחות עלות הכנה: טסט, טיפול, ניקוי, העברה ופרסום, ועוד בלמים וצמיגים לרכב עם הרבה ק״מ. \"על ההשקעה\" אומר כמה מרוויחים על כל שקל שנכנס לרכב. במחשבון אפשר לשים את המחירים של המוסך שלכם."],
   [/שווי|שוק|הערכה|יודעים/, "שווי השוק מחושב מרכבים דומים שמוצעים עכשיו למכירה: אותו דגם, שנתון קרוב, עם תיקון לפי קילומטראז׳ ויד. ככל שיש יותר רכבים דומים, ההערכה בטוחה יותר, והמיון מוריד בדירוג רכבים שההערכה שלהם פחות ודאית."],
   [/חשוד|מוזר|זול מדי/, "\"מחיר חשוד\" אומר שהמחיר נמוך מהמחיר הסביר הנמוך בשוק לרכב כזה. לפעמים זו עסקה, אבל לרוב זה רמז לתאונה, לתקלה או למודעה לא אמינה (למשל מקדמה שנרשמה כמחיר). כדאי לבדוק לפני שנוסעים."],
@@ -381,6 +394,7 @@ function describeBox(box: BuyBox, modelNames: Map<string, { make: string; name: 
   if (box.regions?.length) parts.push(box.regions.map((r) => REGION_HE[r]).join(", "));
   if (box.privateOnly) parts.push("רק פרטיים");
   if (box.minGapPct && box.minGapPct !== 7) parts.push(`לפחות ${box.minGapPct}% מתחת לשוק`);
+  if (box.minSell) parts.push(`סחירות ${box.minSell}+`);
   return parts;
 }
 
@@ -397,6 +411,7 @@ function BoxSummary({ box, modelNames }: { box: BuyBox; modelNames: Map<string, 
   if (box.regions?.length) parts.push(box.regions.map((r) => REGION_HE[r]).join(", "));
   if (box.privateOnly) parts.push("רק פרטיים");
   if (box.minGapPct) parts.push(`לפחות ${box.minGapPct}% מתחת לשוק`);
+  if (box.minSell) parts.push(`סחירות ${box.minSell}+`);
   if (!parts.length) return null;
   return <div className="hunt__understood"><span className="field-label">מה הבנו</span><div className="chip-set">{parts.map((p) => <span key={p} className="chip on">{p}</span>)}</div></div>;
 }

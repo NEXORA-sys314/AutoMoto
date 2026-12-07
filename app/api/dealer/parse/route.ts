@@ -21,7 +21,8 @@ const AiBox = z.object({
   regions: z.array(z.enum(["center", "sharon", "jerusalem", "north", "haifa", "south", "shfela"])),
   private_only: z.boolean().describe("True only if they asked for private sellers"),
   min_gap_pct: z.number().describe("Minimum % below market value, 0 if not stated"),
-  sort: z.enum(["roi", "profit", "pct", "new", "none"]),
+  sort: z.enum(["roi", "profit", "pct", "new", "sell", "none"]).describe("sell = easiest to sell first"),
+  min_sellability: z.number().describe("Minimum sellability index 0-100 if they asked for cars that sell fast/easily (use 55, or 75 for 'very'), 0 otherwise"),
 });
 
 /** A dealer's free-text request → deal hunt filters. Claude when configured, the rule-based parser otherwise. */
@@ -55,6 +56,7 @@ export async function POST(req: Request) {
       minYear: a.min_year || rules.minYear, maxYear: a.max_year || rules.maxYear, maxKm: a.max_km || rules.maxKm,
       regions: a.regions.length ? a.regions : rules.regions, privateOnly: a.private_only || rules.privateOnly,
       minGapPct: a.min_gap_pct || rules.minGapPct, sort: a.sort !== "none" ? a.sort : rules.sort,
+      minSell: Math.min(100, Math.max(0, Math.round(a.min_sellability))) || rules.minSell,
       makes: names.makes?.length ? names.makes : rules.makes, models: names.models?.length ? names.models : rules.models,
     };
     for (const k of Object.keys(box) as (keyof ParsedBox)[]) if (box[k] === undefined || box[k] === false) delete box[k];

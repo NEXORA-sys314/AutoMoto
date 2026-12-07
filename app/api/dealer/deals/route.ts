@@ -17,7 +17,8 @@ const Input = z.object({
   regions: z.array(z.string().max(20)).max(10).optional(),
   privateOnly: z.boolean().optional(),
   minGapPct: z.number().min(0).max(50).optional(),
-  sort: z.enum(["roi", "profit", "pct", "new"]).optional(),
+  sort: z.enum(["roi", "profit", "pct", "new", "sell"]).optional(),
+  minSell: z.number().int().min(0).max(100).optional(),
   page: z.number().int().min(0).max(50).optional(),
 });
 
@@ -66,6 +67,7 @@ function matches(f: F) {
     if (f.maxKm && d.km > f.maxKm) return false;
     if (f.regions?.length && (!d.region || !f.regions.includes(d.region))) return false;
     if (f.privateOnly && d.sellerType === "dealer") return false;
+    if (f.minSell && d.sell < f.minSell) return false;
     return true;
   };
 }
@@ -73,6 +75,7 @@ function matches(f: F) {
 function sortDeals(rows: CachedDeal[], sort: NonNullable<F["sort"]>) {
   return rows.sort((a, b) =>
     sort === "new" ? +new Date(b.seenAt) - +new Date(a.seenAt)
+    : sort === "sell" ? b.sell - a.sell || b.score - a.score
     : sort === "pct" ? b.pct - a.pct
     : sort === "profit" ? b.net - a.net
     : b.score - a.score);

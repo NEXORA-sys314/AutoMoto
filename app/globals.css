@@ -1875,3 +1875,33 @@ select { background-color: var(--bg-soft); color: var(--ink); }
 .biz__overhead { display: grid; gap: 4px; background: var(--bg-soft); border-radius: var(--radius-sm); padding: 12px 14px; font-size: 14.5px; grid-column: span 2; }
 @media (max-width: 640px) { .biz__overhead { grid-column: auto; } .biz__cost { grid-template-columns: minmax(0, 1fr) minmax(0, 150px) 32px; } }
 .biz__save { display: flex; align-items: center; gap: 12px; }
+
+/* ===== Sellability index ===== */
+.sell { font-size: 13.5px; }
+.sell > summary { list-style: none; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; padding: 2px 0; border-radius: 8px; }
+.sell > summary::-webkit-details-marker { display: none; }
+.sell > summary:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.sell__ring { --c: var(--ink-3); width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: conic-gradient(var(--c) calc(var(--v) * 1%), #e6e8ec 0); position: relative; }
+.sell__ring::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: #fff; }
+.sell__ring b { position: relative; font-size: 12.5px; font-weight: 700; }
+.sell--high .sell__ring { --c: var(--green); } .sell--good .sell__ring { --c: #3b82f6; }
+.sell--medium .sell__ring { --c: #f59e0b; } .sell--low .sell__ring { --c: #b42318; }
+.sell__label { font-weight: 600; color: var(--ink-2); }
+.sell > summary::after { content: "פירוט ▾"; font-size: 12px; color: var(--ink-3); }
+.sell[open] > summary::after { content: "סגירה ▴"; }
+.sell__body { margin-top: 8px; background: var(--bg-soft); border-radius: var(--radius-sm); padding: 12px 14px; display: grid; gap: 10px; }
+.sell__body p { margin: 0; }
+.sell__what { color: var(--ink-2); }
+.sell__factors { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sell__factors li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-items: center; }
+.sell__factors .sell__bar { grid-column: 1 / -1; grid-row: 2; }
+.sell__fname { font-weight: 600; } .sell__fname em { font-style: normal; font-weight: 400; color: var(--ink-3); font-size: 12px; }
+.sell__bar { height: 6px; background: #e1e4e9; border-radius: 99px; overflow: hidden; }
+.sell__bar i { display: block; height: 100%; background: var(--ink-2); border-radius: 99px; }
+.sell__factors b { text-align: left; }
+.sell__factors small { grid-column: 1 / -1; color: var(--ink-3); font-size: 12.5px; }
+.sell__meta { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--ink-2); }
+.sell__src { font-size: 12px; color: var(--ink-3); }
+.tag--info { background: #e0e8ff; color: #1d4ed8; }
+.flip__sell { margin-top: 4px; }
