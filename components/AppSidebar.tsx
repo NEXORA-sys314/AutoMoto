@@ -60,7 +60,7 @@ export default function AppSidebar({ name }: { name: string }) {
         <div className="side__who">
           <strong>{dealer.business_name}</strong>
           {dealer.is_demo ? <span className="role-badge role-badge--demo">חשבון הדמיה</span>
-            : dealer.status === "approved" ? <span className="side__ok">סוחר מאומת ✓</span>
+            : dealer.status === "approved" ? <span className="side__ok">{dealer.note === "auto" ? "חשבון סוחר" : "סוחר מאומת ✓"}</span>
             : <span className="side__pending">בבדיקה</span>}
         </div>
       )}

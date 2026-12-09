@@ -8,7 +8,7 @@ export function DealerNav({ dealer }: { dealer: Dealer }) {
   return (
     <div className="dealer-nav">
       <div className="dealer-nav__who">
-        {dealer.is_demo ? <span className="role-badge role-badge--demo">חשבון הדמיה</span> : <span className="role-badge role-badge--dealer">סוחר מאומת ✓</span>}
+        {dealer.is_demo ? <span className="role-badge role-badge--demo">חשבון הדמיה</span> : dealer.note === "auto" ? <span className="role-badge role-badge--dealer">חשבון סוחר</span> : <span className="role-badge role-badge--dealer">סוחר מאומת ✓</span>}
         <strong>{dealer.business_name}</strong>
       </div>
     </div>

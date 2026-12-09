@@ -67,10 +67,10 @@ export default function AdminDealers() {
                 מספר עוסק / ח.פ. <b className="num" dir="ltr">{d.business_id}</b> · {d.contact_name} · <a href={`tel:${d.phone}`} dir="ltr">{d.phone}</a>
                 {d.email ? <> · <span dir="ltr">{d.email}</span></> : null} · {new Date(d.created_at).toLocaleString("he-IL")}
               </p>
-              {d.note && <p className="muted">הערה: {d.note}</p>}
+              {d.note === "auto" ? <p className="muted">נפתח אוטומטית. מספר העוסק עוד לא נבדק, ולכן אין תג ״סוחר מאומת״ במודעות.</p> : d.note && <p className="muted">הערה: {d.note}</p>}
             </div>
             <div className="admin__actions">
-              {d.status !== "approved" && <button className="btn btn--primary" onClick={() => decide(d.user_id, "approved")}>אישור</button>}
+              {(d.status !== "approved" || d.note === "auto") && <button className="btn btn--primary" onClick={() => decide(d.user_id, "approved")}>{d.note === "auto" ? "סימון כמאומת" : "אישור"}</button>}
               {d.status !== "rejected" && <button className="btn btn--ghost" onClick={() => decide(d.user_id, "rejected")}>{d.status === "approved" ? "ביטול אישור" : "דחייה"}</button>}
             </div>
           </div>

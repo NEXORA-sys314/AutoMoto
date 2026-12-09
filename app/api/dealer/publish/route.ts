@@ -62,7 +62,8 @@ export async function POST(req: Request) {
     description: car.description ?? undefined,
     imageUrl: car.photos[0], images: car.photos,
     sellerType: "dealer", postedAt: new Date().toISOString(),
-    verified: true,
+    // "Verified dealer" only after the owner checked the business number; accounts that opened automatically get no badge.
+    verified: dealer.note !== "auto",
     contact: { name: dealer.business_name, phone: dealer.phone },
     testValidUntil: registry?.testValidUntil,
   };

@@ -31,7 +31,7 @@ export default function DealerApply({ initial, onDone }: { initial?: Partial<Dea
   return (
     <form className="account-box dealer-apply" onSubmit={submit}>
       <h2>פרטי העסק לאימות</h2>
-      <p className="muted">אנחנו מאמתים כל סוחר לפני שהכלים נפתחים, כדי לשמור על שוק נקי ובטוח. האישור לוקח בדרך כלל עד יום עסקים.</p>
+      <p className="muted">הכלים נפתחים מיד. תג ״סוחר מאומת״ על המודעות שלכם יופיע אחרי שנבדוק את מספר העוסק.</p>
       <div className="demo-box">
         {demo ? <p>✓ מולאו פרטי הדמיה. החשבון ייפתח מיד ויסומן "הדמיה".</p>
           : <><p>רק רוצים לראות איך זה עובד?</p><button type="button" className="btn btn--ghost btn--sm" onClick={() => { setDemo(true); setF({ business: "מגרש הדגמה", businessId: "000000018", name: f.name || "סוחר לדוגמה", phone: "050-1234567", city: "תל אביב" }); }}>מילוי פרטי הדמיה</button></>}

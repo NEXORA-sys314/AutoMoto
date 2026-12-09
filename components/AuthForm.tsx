@@ -132,7 +132,7 @@ export default function AuthForm({ initial, initialRole, next, demo: startDemo }
           <button type="button" className="role-card" onClick={() => setRole("dealer")}>
             <span className="role-card__ic" aria-hidden>🏢</span>
             <strong>אני סוחר/ת רכב</strong>
-            <span>חשבון עסקי למגרשים וסוחרים: ציד רכבים מתחת למחיר השוק ומחשבון שאומר כמה מקסימום לשלם. החשבון נפתח אחרי אימות העסק.</span>
+            <span>חשבון עסקי למגרשים וסוחרים: ציד רכבים מתחת למחיר השוק ומחשבון שאומר כמה מקסימום לשלם. החשבון נפתח מיד.</span>
           </button>
         </div>
         <p className="auth-switch">כבר יש לכם חשבון? <button className="textlink" onClick={() => setMode("login")}>התחברות</button></p>
@@ -145,7 +145,7 @@ export default function AuthForm({ initial, initialRole, next, demo: startDemo }
       <h1>{mode === "login" ? "ברוכים השבים" : mode === "reset" ? "איפוס סיסמה" : role === "dealer" ? "חשבון סוחר" : "חשבון קונה"}</h1>
       {mode === "register" && (
         <p className="auth-sub">
-          {role === "dealer" ? (demo ? "חשבון הדמיה: כל הכלים נפתחים מיד, עם נתוני שוק אמיתיים." : "אחרי ההרשמה נאמת את מספר העוסק (בדרך כלל עד יום עסקים) והכלים ייפתחו.") : "חינם. שומרים רכבים, מקבלים התראות על עסקאות ומפרסמים רכב למכירה."}
+          {role === "dealer" ? (demo ? "חשבון הדמיה: כל הכלים נפתחים מיד, עם נתוני שוק אמיתיים." : "כל הכלים נפתחים מיד אחרי ההרשמה. תג ״סוחר מאומת״ על המודעות שלכם יופיע אחרי שנבדוק את מספר העוסק.") : "חינם. שומרים רכבים, מקבלים התראות על עסקאות ומפרסמים רכב למכירה."}
           {" "}<button type="button" className="textlink" onClick={() => setRole(null)}>החלפת סוג חשבון</button>
         </p>
       )}
