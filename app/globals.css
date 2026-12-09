@@ -1744,7 +1744,9 @@ html.st-active .header { transform: translateY(-100%); }
 @media (min-width: 1025px) {
   html.has-side body { padding-right: var(--side-w); }
   html.has-side .header { display: none; }
-  html.has-side .dealer-nav { display: none; }
+  html.has-side .dealer-nav:not(.dealer-nav--demo) { display: none; }
+  html.has-side .dealer-nav--demo { justify-content: flex-end; margin-bottom: 4px; }
+  html.has-side .dealer-nav--demo .dealer-nav__who { display: none; }
   .side { display: flex; flex-direction: column; position: fixed; z-index: 60; top: 0; bottom: 0; right: 0; width: var(--side-w); background: var(--navy); color: #fff; padding: 22px 14px 18px; gap: 6px; border-left: 1px solid rgba(255,255,255,.06); }
   .side__brand { padding: 0 10px 18px; }
   .side__brand .brand { color: #fff; }
@@ -2531,3 +2533,15 @@ select { background-color: var(--bg-soft); color: var(--ink); }
   .wa__head { padding-top: max(8px, env(safe-area-inset-top)); }
   .wa__compose { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
 }
+
+/* Demo: log in to the same demo from another device */
+.dealer-nav { flex-wrap: wrap; }
+.demo-dev { position: relative; }
+.demo-dev__box { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 70; width: min(360px, calc(100vw - 32px)); background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 32px rgba(0,0,0,.16); padding: 14px; display: grid; gap: 8px; }
+.demo-dev__box p { margin: 0; }
+.demo-dev__row { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-dev__cred { margin: 0; display: grid; gap: 4px; }
+.demo-dev__cred div { display: flex; gap: 8px; align-items: center; background: var(--bg-soft); border-radius: 6px; padding: 6px 10px; }
+.demo-dev__cred dt { font-size: 13px; color: var(--muted); flex: 0 0 52px; }
+.demo-dev__cred dd { margin: 0; flex: 1; min-width: 0; font-size: 13px; font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .demo-dev__box { position: fixed; inset-inline: 16px; top: 80px; width: auto; } }

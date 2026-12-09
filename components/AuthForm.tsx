@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { supabase, type Role } from "@/lib/supabaseBrowser";
 import { Check } from "./Icons";
 import { validBusinessId, validPhoneNumber } from "@/lib/ids";
+import { isDemoEmail, rememberDemo } from "./dealer/DemoDevices";
 
 type Mode = "login" | "register" | "reset";
 
@@ -52,9 +53,25 @@ export default function AuthForm({ initial, initialRole, next, demo: startDemo }
       if (login.error) return setState({ kind: "err", msg: heErr(login.error.message) });
     }
     await sb.rpc("automoto_dealer_apply", { p_business_name: d.business, p_business_id: d.businessId, p_contact_name: d.name, p_phone: d.phone, p_city: d.city, p_demo: true });
+    rememberDemo(email, password);
     router.push(next ?? "/dealer");
   }
-  useEffect(() => { if (startDemo) enterDemo(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  /** A link from "log in from another device" opens the same demo account here. Demo accounts only. */
+  async function openSharedDemo(code: string) {
+    let email = "", password = "";
+    try { [email, password] = atob(code).split(/:(.*)/s); } catch {}
+    if (!sb || !isDemoEmail(email) || !password) return setState({ kind: "err", msg: "הקישור להדגמה לא תקין. אפשר להיכנס להדגמה חדשה בכפתור למטה." });
+    setState({ kind: "busy", msg: "demo" });
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) return setState({ kind: "err", msg: "הקישור להדגמה כבר לא בתוקף (אולי הסיסמה הוחלפה). בקשו קישור חדש, או היכנסו להדגמה חדשה." });
+    rememberDemo(email, password);
+    router.push("/dealer");
+  }
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("demo_login");
+    if (code) openSharedDemo(code); else if (startDemo) enterDemo();
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -91,6 +108,7 @@ export default function AuthForm({ initial, initialRole, next, demo: startDemo }
     if (role === "dealer") {
       // Dealer verification request: the database sets the status (pending) and the owner approves it.
       await sb.rpc("automoto_dealer_apply", { p_business_name: f.business, p_business_id: f.businessId, p_contact_name: f.name, p_phone: f.phone, p_city: f.city, p_demo: demo });
+      if (demo) rememberDemo(f.email.trim(), f.password);
       router.push("/dealer");
       return;
     }
