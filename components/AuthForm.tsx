@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { supabase, type Role } from "@/lib/supabaseBrowser";
 import { Check } from "./Icons";
 import { validBusinessId, validPhoneNumber } from "@/lib/ids";
-import { isDemoEmail, rememberDemo } from "./dealer/DemoDevices";
 
 type Mode = "login" | "register" | "reset";
 
@@ -18,6 +17,8 @@ const ERR: [RegExp, string][] = [
   [/rate limit|too many/i, "יותר מדי ניסיונות. נסו שוב בעוד כמה דקות."],
   [/invalid email|unable to validate email/i, "כתובת האימייל לא תקינה"],
 ];
+/** The shared demo dealer account (made-up business, sample data only). */
+export const DEMO_LOGIN = { email: "demo@automoto-demo.example.com", password: "AutoMoto-Demo-2026" };
 const heErr = (m: string) => ERR.find(([r]) => r.test(m))?.[1] ?? "משהו השתבש. נסו שוב.";
 
 export default function AuthForm({ initial, initialRole, next, demo: startDemo }: { initial: Mode; initialRole?: Role; next?: string; demo?: boolean }) {
@@ -36,42 +37,24 @@ export default function AuthForm({ initial, initialRole, next, demo: startDemo }
     setF({ ...f, business: "מגרש הדגמה", businessId: "000000018", name: "סוחר לדוגמה", phone: "050-1234567", city: "תל אביב",
       email: `demo-${tag}@example.com`, password: `Demo-${tag}-2026`, terms: true });
   };
-  // One click into the demo: opens a fresh demo dealer account with made-up details and logs straight in.
+  // One click into the demo: everyone (on any device) enters the same demo dealer account, with made-up
+  // business details and sample data. The first visit creates it; the details are public on purpose.
   async function enterDemo() {
     if (!sb) return setState({ kind: "err", msg: "החשבונות לא זמינים כרגע" });
     setState({ kind: "busy", msg: "demo" });
-    const tag = Math.random().toString(36).slice(2, 10);
-    const email = `demo-${tag}@example.com`, password = `Demo-${tag}-2026`;
-    const d = { business: "מגרש הדגמה", businessId: "000000018", name: "סוחר לדוגמה", phone: "050-1234567", city: "תל אביב" };
-    const { data, error } = await sb.auth.signUp({
-      email, password,
-      options: { data: { role: "dealer", demo: true, full_name: d.name, phone: d.phone, business_name: d.business, city: d.city } },
-    });
-    if (error) return setState({ kind: "err", msg: heErr(error.message) });
-    if (!data.session) {
-      const login = await sb.auth.signInWithPassword({ email, password });
+    const { email, password } = DEMO_LOGIN;
+    let login = await sb.auth.signInWithPassword({ email, password });
+    if (login.error && /invalid login credentials/i.test(login.error.message)) {
+      const d = { business: "מגרש הדגמה", businessId: "000000018", name: "סוחר לדוגמה", phone: "050-1234567", city: "חיפה" };
+      const { error } = await sb.auth.signUp({ email, password, options: { data: { role: "dealer", demo: true, full_name: d.name, phone: d.phone, business_name: d.business, city: d.city } } });
+      if (error) return setState({ kind: "err", msg: heErr(error.message) });
+      login = await sb.auth.signInWithPassword({ email, password });
       if (login.error) return setState({ kind: "err", msg: heErr(login.error.message) });
-    }
-    await sb.rpc("automoto_dealer_apply", { p_business_name: d.business, p_business_id: d.businessId, p_contact_name: d.name, p_phone: d.phone, p_city: d.city, p_demo: true });
-    rememberDemo(email, password);
+      await sb.rpc("automoto_dealer_apply", { p_business_name: d.business, p_business_id: d.businessId, p_contact_name: d.name, p_phone: d.phone, p_city: d.city, p_demo: true });
+    } else if (login.error) return setState({ kind: "err", msg: heErr(login.error.message) });
     router.push(next ?? "/dealer");
   }
-  /** A link from "log in from another device" opens the same demo account here. Demo accounts only. */
-  async function openSharedDemo(code: string) {
-    let email = "", password = "";
-    try { [email, password] = atob(code).split(/:(.*)/s); } catch {}
-    if (!sb || !isDemoEmail(email) || !password) return setState({ kind: "err", msg: "הקישור להדגמה לא תקין. אפשר להיכנס להדגמה חדשה בכפתור למטה." });
-    setState({ kind: "busy", msg: "demo" });
-    const { error } = await sb.auth.signInWithPassword({ email, password });
-    if (error) return setState({ kind: "err", msg: "הקישור להדגמה כבר לא בתוקף (אולי הסיסמה הוחלפה). בקשו קישור חדש, או היכנסו להדגמה חדשה." });
-    rememberDemo(email, password);
-    router.push("/dealer");
-  }
-  useEffect(() => {
-    const code = new URLSearchParams(window.location.search).get("demo_login");
-    if (code) openSharedDemo(code); else if (startDemo) enterDemo();
-    /* eslint-disable-next-line react-hooks/exhaustive-deps */
-  }, []);
+  useEffect(() => { if (startDemo) enterDemo(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -108,7 +91,6 @@ export default function AuthForm({ initial, initialRole, next, demo: startDemo }
     if (role === "dealer") {
       // Dealer verification request: the database sets the status (pending) and the owner approves it.
       await sb.rpc("automoto_dealer_apply", { p_business_name: f.business, p_business_id: f.businessId, p_contact_name: f.name, p_phone: f.phone, p_city: f.city, p_demo: demo });
-      if (demo) rememberDemo(f.email.trim(), f.password);
       router.push("/dealer");
       return;
     }

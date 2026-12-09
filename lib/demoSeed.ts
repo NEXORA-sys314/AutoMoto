@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { COST_PRESETS } from "./flip";
 import { newTaskId, type DealerCar, type PrepTask } from "./dealerTypes";
+import generated from "./data/demoInventory.json";
 
 /**
  * Starter data for a demo dealer account, so a customer demo shows inventory and leads at work:
@@ -47,7 +48,7 @@ function demoMarketing(price: number, daysAgo: number, channels: string[]) {
 
 export function demoCars(): Partial<DealerCar>[] {
   // Planned profit as it was at purchase: target price less purchase and the prep estimate.
-  return demoRows().map((c) => ({ ...c, planned_profit: (c.target_price ?? 0) - (c.bought_price ?? 0) - (c.tasks ?? []).reduce((s, t) => s + t.cost, 0) }));
+  return [...demoRows(), ...generatedRows()].map((c) => ({ ...c, planned_profit: (c.target_price ?? 0) - (c.bought_price ?? 0) - (c.tasks ?? []).reduce((s, t) => s + t.cost, 0) }));
 }
 
 function demoRows(): Partial<DealerCar>[] {
@@ -96,6 +97,81 @@ function demoRows(): Partial<DealerCar>[] {
   ];
 }
 
+
+interface GenCar {
+  make: string; model: string; year: number; km: number; hand: number; gearbox: string; color: string; city: string; plate: string; photos: string[];
+  status: DealerCar["status"]; bought_price: number; target_price: number; bought_days: number; sold_days?: number; sold_price?: number; expensive?: boolean;
+}
+const GEN = generated as GenCar[];
+
+/**
+ * The bulk of the demo inventory (lib/data/demoInventory.json, built by scripts/gen-demo-inventory.ts):
+ * over 100 cars across all stages and many makes, priced from the real market value of each model and year.
+ * Prep tasks follow the stage: done tasks carry an actual cost, a few run over the estimate.
+ */
+function generatedRows(): Partial<DealerCar>[] {
+  return GEN.map((g, i) => {
+    const r = (k: number) => ((i * 7919 + k * 104729) % 1000) / 1000;
+    const keys = ["wash", "test", "polish", "service", "brakes", "tires", "battery", "paint", "transfer"].filter((_, j) => r(j) < [1, .8, .7, .55, .35, .3, .2, .25, .9][j]);
+    const progress = g.status === "bought" ? 0 : g.status === "prep" ? 0.25 + r(20) * 0.5 : 1;
+    const tasks = keys.map((k, j) => {
+      const done = j / keys.length < progress;
+      const base = t(k);
+      const est = k === "tires" ? base.cost * 4 : k === "paint" ? base.cost * (1 + Math.floor(r(30 + j) * 3)) : base.cost;
+      const over = r(40 + j) < 0.07 ? 1.4 : r(40 + j) < 0.4 ? 1.05 : 0.95;
+      return { ...base, cost: est, done, ...(done ? { actual: Math.round((est * over) / 10) * 10 } : {}) };
+    })
+      // Prep fits the deal: a lot doesn't spend more than about 7% of the asking price on a car.
+      .sort((a, b) => a.cost - b.cost)
+      .reduce((acc: PrepTask[], x) => (acc.reduce((s2, y) => s2 + y.cost, 0) + x.cost <= g.target_price * 0.07 || x.key === "wash" ? [...acc, x] : acc), []);
+    if (g.status === "published" || g.status === "sold") tasks.push({ ...t("ads", true, undefined, 200) });
+    return {
+      make: g.make, model: g.model, year: g.year, km: g.km, hand: g.hand, plate: g.plate, color: g.color, gearbox: g.gearbox, city: g.city, photos: g.photos,
+      bought_price: g.bought_price, target_price: g.target_price, bought_at: day(g.bought_days), status: g.status, tasks,
+      ...(g.sold_days !== undefined ? { sold_price: g.sold_price, sold_at: day(g.sold_days) } : {}),
+      ...(g.status === "published" ? { marketing: demoMarketing(g.target_price, Math.max(1, g.bought_days - 8), r(50) < 0.5 ? ["automoto", "yad2"] : r(51) < 0.5 ? ["automoto", "facebook"] : ["automoto", "yad2", "facebook"]) } : {}),
+    };
+  });
+}
+
+const FIRST = ["אורי", "נועם", "שירה", "איתי", "מאיה", "עומר", "יעל", "דניאל", "ליאור", "תמר", "אלון", "הילה", "רועי", "נגה", "עמית", "סהר", "בן", "אור", "שני", "גל", "מוחמד", "סמיר", "ראניה", "ולדימיר", "אנה", "יוסף", "מיכל", "אביב"];
+const LAST = ["כהן", "לוי", "מזרחי", "פרץ", "ביטון", "אזולאי", "פרידמן", "חדד", "עזרא", "סלים", "חורי", "גולדברג", "אברהם", "דהן", "שמעוני", "קליין", "נסים", "בן דוד"];
+const ASK = [
+  (c: string) => `היי, ה${c} עדיין זמין?`, (c: string) => `מה המחיר הסופי על ה${c}?`, (c: string) => `אפשר לבוא לראות את ה${c} מחר?`,
+  (c: string) => `יש טסט ל${c}? כמה ידיים?`, (c: string) => `מעוניין ב${c}, יש אפשרות מימון?`, (c: string) => `יש לי רכב לטרייד, אפשר לשלב ב${c}?`,
+  (c: string) => `ה${c} עבר תאונה?`, (c: string) => `אפשר לבדוק את ה${c} במכון?`,
+];
+const REPLY = ["כן, זמין. מתי נוח לך לבוא?", "אשמח לעזור. אפשר לבוא לראות ולסגור על המקום.", "יש טסט בתוקף ואפשר לבדוק במכון לפני הקנייה.", "אפשר לבדוק מימון, אשלח פרטים."];
+const CH: [string, string][] = [["automoto", "site"], ["yad2", "manual"], ["facebook", "manual"], ["whatsapp", "whatsapp"], ["phone", "phone"], ["instagram", "manual"], ["walkin", "manual"]];
+
+/** Inquiries for the generated cars: several on published cars, the closing one on every sold car, a few lost. */
+function generatedLeads(ids: (string | null)[]) {
+  const out: Record<string, unknown>[] = [];
+  let n = 0;
+  const person = () => { n++; return { name: `${FIRST[(n * 7) % FIRST.length]} ${LAST[(n * 11) % LAST.length]}`, phone: `05${[0, 2, 3, 4, 8][n % 5]}${String(1000000 + ((n * 7349) % 8999999)).slice(0, 7)}` }; };
+  GEN.forEach((g, i) => {
+    const id = ids[i]; if (!id) return;
+    const title = `${g.model}`;
+    const count = g.status === "published" ? 1 + (i % 4) : g.status === "sold" ? 1 + (i % 2) : g.status === "ready" ? i % 2 : 0;
+    for (let k = 0; k < count; k++) {
+      const p = person();
+      const [channel, source] = CH[(i + k * 3) % CH.length];
+      const startH = g.status === "sold" ? (g.sold_days ?? 1) * 24 + 24 * (2 + k * 3) : 2 + ((i * 13 + k * 29) % (24 * 12));
+      const ask = ASK[(i + k) % ASK.length](title);
+      const status = g.status === "sold" ? (k === 0 ? "won" : "lost") : startH < 8 ? "new" : (i + k) % 5 === 0 ? "meeting" : (i + k) % 7 === 0 ? "lost" : startH < 30 ? "new" : "contacted";
+      const ev = (h: number, kind: string, text: string) => ({ at: hoursAgo(h), kind, text, by: kind === "in" ? "system" : "dealer" });
+      const history = [ev(startH, "in", ask)];
+      if (status !== "new") history.push(ev(startH - 1, "out", REPLY[(i + k) % REPLY.length]));
+      if (status === "meeting") history.push(ev(Math.max(1, startH - 3), "meeting", "נקבעה פגישה"));
+      if (status === "won") history.push(ev(Math.max(1, startH - 30), "status", "נסגר"));
+      if (status === "lost") history.push(ev(Math.max(1, startH - 20), "status", "לא רלוונטי"));
+      out.push({ ...p, message: ask, source, channel, status, car_id: id, created_at: hoursAgo(startH), history,
+        ...(status === "meeting" ? { meeting_at: inDays(1 + (i % 4)), follow_up_at: inDays(1 + (i % 4)) } : status === "contacted" ? { follow_up_at: inDays((i % 5) - 1) } : {}) });
+    }
+  });
+  return out;
+}
+
 /** Leads for the seeded cars (`ids` in the order of demoCars()). */
 function demoLeads(ids: string[]) {
   const [mazda, picanto, i20, octavia, sportage, p208, qashqai, , mazdaOld, picantoOld, corolla, i10] = ids;
@@ -141,7 +217,8 @@ export async function seedDemo(sb: SupabaseClient): Promise<boolean> {
   const { data: rows, error } = await sb.from("automoto_dealer_cars").insert(cars).select("id,plate");
   if (error || !rows) return false;
   const ids = cars.map((car) => rows.find((r) => r.plate === car.plate)?.id ?? null) as string[];
-  await sb.from("automoto_leads").insert(demoLeads(ids));
+  const hand = demoRows().length;
+  await sb.from("automoto_leads").insert([...demoLeads(ids.slice(0, hand)), ...generatedLeads(ids.slice(hand))]);
   // Sample business settings (fixed costs and a sales pace), so overhead and the result after fixed costs show something.
   const { data: biz } = await sb.from("automoto_business").select("user_id").maybeSingle();
   if (!biz) await sb.from("automoto_business").insert({ user_id: u.user.id, monthly_sales: 3, target_profit: 5000, target_days: 30,

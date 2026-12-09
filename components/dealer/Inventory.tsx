@@ -148,7 +148,7 @@ export default function Inventory({ dealer }: { dealer: Dealer }) {
           <p className="muted">כשקונים רכב מציד העסקאות, לוחצים במחשבון "קניתי את הרכב" והוא נכנס לכאן עם כל עלויות ההכנה. אפשר גם להוסיף רכב ידנית.</p>
           <div className="inv-empty__ctas">
             <button className="btn btn--primary" onClick={() => setOpen("new")}>הוספת רכב ידנית</button>
-            {dealer.is_demo && <button className="btn btn--ghost" onClick={addSamples}>הוספת 4 רכבים לדוגמה</button>}
+            {dealer.is_demo && <button className="btn btn--ghost" onClick={addSamples}>הוספת רכבים לדוגמה</button>}
           </div>
         </div>
       )}

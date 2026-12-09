@@ -1,18 +1,16 @@
 "use client";
 import Link from "next/link";
 import DealerApply from "./DealerApply";
-import DemoDevices from "./DemoDevices";
 import { useDealer, type Dealer } from "./useDealer";
 
 /** Who is signed in (business + status). Navigation lives in one place only: the sidebar / top bar. */
 export function DealerNav({ dealer }: { dealer: Dealer }) {
   return (
-    <div className={`dealer-nav ${dealer.is_demo ? "dealer-nav--demo" : ""}`}>
+    <div className="dealer-nav">
       <div className="dealer-nav__who">
         {dealer.is_demo ? <span className="role-badge role-badge--demo">חשבון הדמיה</span> : <span className="role-badge role-badge--dealer">סוחר מאומת ✓</span>}
         <strong>{dealer.business_name}</strong>
       </div>
-      {dealer.is_demo && <DemoDevices />}
     </div>
   );
 }
